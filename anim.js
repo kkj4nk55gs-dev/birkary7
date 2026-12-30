@@ -292,6 +292,10 @@ A.net = { bg: 'desk', h: 310, steps: [['درێژیەکەی {13}سم، پانی {
   h += face(x, y1, L, H, BLU, N(74.1), e > 0); h += face(x, y1 - W * q(0), L, W * q(0), ORG, N(78), c > 0); h += face(x, y2, L, W * q(1), ORG, N(78), c > 0); h += face(x + L, y1, W * q(2), H, GRN, N(34.2), d > 0) + face(x - W * q(2), y1, W * q(2), H, GRN, N(34.2), d > 0); if (q(3) > 0) h += face(x, y3, L, H * q(3), BLU, N(74.1), e > 0);
   if (z > 0) h += pop(pill(0, 0, `${N(372.6)} سم²`, VIO, '#fff', 20, 132), 170, 288, z); return h; } };
 
+// ---- a clip for one part of one example: CLIP['1-2|0|1'] = () => scene. A caption may be the number of a step of the book.
+const CLIP = {}, KIT = { N, RED, BLU, GRN, VIO, GLD, INK, ORG, SKY, PNK, BG, mix, clamp, seg, ease, back, bounce, f, rad, rect, circ, line, path, pts, poly, text, g, mv, pop, pill, pt, wedge, arc, arrow, stick, compass };
+const bare = t => String(t || '').replace(/<img[^>]*>|<table[^]*?<\/table>/g, '').replace(/<i class="nt">|<\/i>/g, ' ').replace(/^(\s|<br>)+|(\s|<br>)+$/g, '');
+function make(k, steps) { if (A[k]) return A[k]; const c = CLIP[k](steps); c.steps = c.steps.map(([t, ms, ho]) => { if (typeof t === 'number') { const [e, n] = steps[t] || ['', '']; t = (e ? `<span class="ce">{${e}}</span>` : '') + (n ? bare(n) : ''); } return [t, ms, ho]; }); return A[k] = c; }
 const st = new WeakMap(), mm = matchMedia('(prefers-reduced-motion:reduce)');
 const ic = { play: '<path d="M7 4.5v15l12-7.5Z"/>', pause: '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>', re: '<path d="M12 5a7 7 0 1 1-6.7 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M12.5 1v8L7 5Z"/>', next: '<path d="M15.5 5L8 12l7.5 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>', prev: '<path d="M8.5 5L16 12l-7.5 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' };
 const svgI = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ic[k]}</svg>`;
@@ -304,10 +308,13 @@ function tick(el, S, t) { if (!S.on || !el.isConnected) { S.on = false; return; 
   if (S.p < 1) { S.p = mm.matches ? 1 : Math.min(1, S.p + dt / c.steps[S.i][1]); S.hold = 0; } else if ((S.hold += dt) > 900 + el.querySelector('figcaption').textContent.length * 38) { if (S.i < c.steps.length - 1) { S.i++; S.p = 0; } else S.on = false; } else if (S.i === c.steps.length - 1) S.on = false;
   show(el, S); if (S.on) requestAnimationFrame(t => tick(el, S, t)); }
 const go = (el, S) => { S.on = true; S.used = true; S.t = 0; requestAnimationFrame(t => tick(el, S, t)); };
-document.addEventListener('click', e => { const b = e.target.closest('.anim [data-an]'); if (!b) return; const el = b.closest('.anim'), S = get(el), n = A[el.dataset.anim].steps.length - 1, k = b.dataset.an;
+document.addEventListener('click', e => { const o = e.target.closest('[data-clip]');
+  if (o) { const k = o.dataset.clip, box = o.nextElementSibling, on = o.getAttribute('aria-expanded') !== 'true'; o.setAttribute('aria-expanded', on); box.innerHTML = '';
+    if (on) { make(k, ANIM.stepsOf(k)); box.innerHTML = ANIM.frame(k); const el = box.firstChild; document.querySelectorAll('.anim').forEach(x => { if (x !== el && get(x).on) { get(x).on = false; show(x, get(x)); } }); el.classList.remove('off'); const S = get(el); show(el, S); go(el, S); setTimeout(() => el.scrollIntoView({ block: 'nearest', behavior: mm.matches ? 'auto' : 'smooth' }), 60); } return; }
+  const b = e.target.closest('.anim [data-an]'); if (!b) return; const el = b.closest('.anim'), S = get(el), n = A[el.dataset.anim].steps.length - 1, k = b.dataset.an;
   if (k === 'play') { if (S.on) { S.on = false; show(el, S); } else { document.querySelectorAll('.anim').forEach(o => { if (o !== el) get(o).on = false, S !== get(o) && show(o, get(o)); }); if (S.i === n && S.p >= 1) { S.i = 0; S.p = 0; } go(el, S); } }
   else { S.used = true; S.on = false; if (k === 'next') { if (S.p >= 1 && S.i < n) S.i++; S.p = 1; } else if (k === 'prev') { S.i = Math.max(0, S.i - 1); S.p = 1; } else { S.i = 0; S.p = 0; } show(el, S); } });
-globalThis.ANIM = { ...A, scenes: A,
+globalThis.ANIM = { ...A, scenes: A, CLIP, KIT, make, has: k => !!CLIP[k],
   frame(k) { const c = A[k], last = c.steps.map(() => 1); return `<figure class="anim off" data-anim="${k}"><button class="scr0" data-an="play" tabindex="-1" aria-hidden="true"><svg class="stage" viewBox="0 0 340 ${c.h}">${back0(c.bg, 340, c.h)}${c.draw(last)}</svg><span class="big">${svgI('play')}</span></button><figcaption>${say(c.steps[0][0])}</figcaption><div class="ctl"><button data-an="play" aria-label="لێدان">${svgI('play')}</button><button data-an="prev" aria-label="هەنگاوی پێشوو">${svgI('prev')}</button><button data-an="next" aria-label="هەنگاوی دواتر">${svgI('next')}</button><span class="dots">${c.steps.map(() => '<i></i>').join('')}</span><button data-an="re" aria-label="دووبارە">${svgI('re')}</button></div></figure>`; },
   at(k, i, p) { const c = A[k]; return `<svg viewBox="0 0 340 ${c.h}" width="340" height="${c.h}" direction="rtl">${back0(c.bg, 340, c.h)}${c.draw(c.steps.map((_, j) => j < i ? 1 : j === i ? p : 0))}</svg>`; } };
 }
