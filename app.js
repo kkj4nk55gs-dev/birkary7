@@ -73,6 +73,8 @@ function block(b) {
   if (k === 'p') return `<p>${txt(x)}</p>`;
   if (k === 'eqs') return `<div class="eqs">${x.map(e => `<span class="eq">${draw(e)}</span>`).join('')}</div>`;
   if (k === 'pic') return `<figure>${F.pic(x)}${y ? `<figcaption>${txt(y)}</figcaption>` : ''}</figure>`;
+  if (k === 'pics') return `<figure class="row">${x.map(i => F.pic(i)).join('')}</figure>`;
+  if (k === 'yel') return `<div class="yel">${x.map(e => `<span class="eq">${draw(e)}</span>`).join('')}</div>`;
   if (k === 'steps') return `<div class="steps">${x.map(step).join('')}</div>`;
   if (k === 'toc') return `<div class="toc"><h3>لەم بەشەدا</h3><ul>${x.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
   if (k === 'career') return `<div class="gate"><h3>پیشە ${x} <bdi class="en">Career: ${y}</bdi></h3><p>${txt(z)}</p></div>`;
