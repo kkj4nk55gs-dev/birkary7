@@ -16,16 +16,21 @@ for (const c of CH) {
 }
 // ---- one flat list of questions for each section
 const UN = [['سم', 'م', 'کم', 'ملم'], ['گم', 'کگم', 'تەن'], ['ملل', 'ل']];
+const headOf = g => (Array.isArray(g) ? txt(g[1]) : g.head ? txt(g.head) : g.unit ? HEAD.unit : '').replace(/^پێداچوونەوە: /, '').replace(LEAD, (m, w, e) => e === ': ' ? `<b class="ld">${w}</b> ` : m);
+const HEAD = { unit: 'کورتکراوەی یەکەی مەتری گونجاو بەکاربێنە.' };
+const LEAD = /^((?!بەراوردبکە|بدۆزەرەوە|ئەژمێربکە|ساغبکەرەوە|لێکدانی|لاکێشە|چوارگۆشە)[^:{}<>؟]{2,28})(: |؟ (?=.{12}))/;
+// the coloured word that opens a question; the photo, table or note that goes with it (extra.js)
+const dress = (t, n, x, inHead) => t.replace(/^پێداچوونەوە: /, '').replace(LEAD, (m, w, e) => e === ': ' || /^هەڵە|^پرسیار/.test(w) ? `<b class="ld">${w}${e === ': ' ? '' : '؟'}</b> ` : m) + (x.ref && x.ref[n] && !inHead ? ` <span class="rf">(${x.ref[n]})</span>` : '');
 const SEC = new Map(CH.flatMap(c => c.sections.map(s => { s.ch = c; return [s.id, s]; })));
 for (const s of SEC.values()) {
   const keysOf = (k, e) => (typeof k.keys === 'function' ? k.keys(e) : (k.keys || '') + (s.ch.n > 2 && !/[-^*]/.test(k.keys || '') ? '-' : ''));
-  s.qs = [];
+  s.qs = []; s.x = EXTRA[s.id] || {};
   s.ex.forEach((g, gi) => {
-    const add = q => s.qs.push({ ...q, g: gi, i: s.qs.length, id: `${s.id}|${q.n}` });
+    const add = q => { const hd = headOf(g) && s.qs.at(-1)?.g !== gi; return s.qs.push({ ...q, head: (q.head || (g.open && g.head && txt(g.head)) || '').replace(/^پێداچوونەوە: /, ''), ...(q.text ? { text: dress(q.text, q.n, s.x, hd) } : q.ask ? { ask: dress(q.ask, q.n, s.x, hd) } : {}), fig: s.x.pic && s.x.pic[q.n] ? F.pic(s.x.pic[q.n]) : g.fig || '', nte: s.x.note && s.x.note[q.n] ? `<small class="nte"><b>تێبینی:</b> ${txt(s.x.note[q.n])}</small>` : '', g: gi, i: s.qs.length, id: `${s.id}|${q.n}` }); };
     if (Array.isArray(g)) for (const x of g[2].split(';')) { const c = x.indexOf('|'), e = x.slice(c + 1), k = KIND[g[0]]; add({ n: x.slice(0, c), head: txt(g[1]), ask: k.ask(e), keys: keysOf(k, e), tip: k.tip, tap: k.tap, range: k.tap && k.range(e), near: k.near && (v => k.near(v, e)), sort: k.sort && k.sort(e),  opts: k.pick && k.pick(e), row: g[0] === 'cmp', ok: v => k.ok(v, e), ans: () => k.ans(e), how: () => k.how(e) }); }
     else if (g.word) for (const [n, t, e, how, o = {}] of g.word) { const k = KIND[o.t || g.t || 'num']; add({ base: o.base, tap: k.tap, range: k.tap && (o.base ? Math.max(6, ...[...Object.values(o.base.pts), ...o.base.all].flatMap(p => p.split(',').map(c => Math.abs(c) + 1))) : k.range(e)), n, head: g.head, text: txt(t), keys: keysOf(k, e), tip: k.tip, opts: k.pick && k.pick(e), near: k.near && !o.near && (v => k.near(v, e)), ok: v => o.near ? Math.abs(v - e) <= o.near : k.ok(v, e), ans: () => k.ans(e), how: () => how ? how.map(txt) : k.how(e) }); }
     else if (g.pick) for (const [n, t, opts, right, how] of g.pick) add({ n, text: txt(t), opts: opts.map(txt), ok: v => +v === right, ans: () => txt(opts[right]), how: () => (how || []).map(txt) });
-    else if (g.unit) for (const [n, t, u] of g.unit) { const opts = UN.find(l => l.includes(u)); add({ n, head: 'کورتکراوەی یەکەی مەتری گونجاو بەکاربێنە.', text: txt(t.replace('…', '<i class="box"></i> بە نزیککراوەیی.')), opts, ok: v => opts[+v] === u, ans: () => u, how: () => [] }); }
+    else if (g.unit) for (const [n, t, u] of g.unit) { const opts = UN.find(l => l.includes(u)); add({ n, head: g.head || HEAD.unit, text: txt(t.replace('…', '<i class="box"></i> بە نزیککراوەیی.')), opts, ok: v => opts[+v] === u, ans: () => u, how: () => [] }); }
     else for (const [n, t, a] of g.open) add({ n, text: txt(t), open: true, how: () => [].concat(a).map(txt) });
   });
 }
@@ -85,6 +90,7 @@ function block(b) {
   if (k === 'hint') return `<div class="hint"><h3>${x}</h3><p>${txt(y)}</p></div>`;
   if (k === 'think') return `<div class="think"><h3>${y || 'بیربکەوە و تاوتوێبکە'}</h3><ol>${x.map(t => `<li>${txt(t)}</li>`).join('')}</ol></div>`;
   if (k === 'table') return `<div class="tb">${z ? `<b>${z}</b>` : ''}<table>${x.length ? `<tr>${x.map(t => `<th>${txt(t)}</th>`).join('')}</tr>` : ''}${y.map(r => { const one = r.length > 1 && r.slice(1).every(t => t === ''); return `<tr${one ? ' class="hd"' : ''}>${one ? `<td colspan="${r.length}">${txt(r[0])}</td>` : r.map(t => `<td>${txt(t)}</td>`).join('')}</tr>`; }).join('')}</table></div>`;
+  if (k === 'rev') return `<div class="exm"><h2><span><b>${x}</b></span><em>${y} <span class="rf">(لاپەڕە ${z})</span></em></h2>${w.map(([q, st]) => `<div class="part"><div class="q"><i class="lt">■</i><div>${txt(q)}</div></div>${st.map(step).join('')}</div>`).join('')}</div>`;
   if (k === 'html') return txt(x);
   if (k === 'anim') return globalThis.ANIM && ANIM[x] ? ANIM.frame(x) : '';
   if (k === 'sum') return `<div class="rule"><table class="vs">${x.map(l => `<tr>${l.map(t => `<td>${t ? draw(t).replace('class="o"', 'class="u"') : ''}</td>`).join('')}</tr>`).join('')}</table></div>`;
@@ -126,16 +132,21 @@ function book(s) {
 }
 
 // ---- list of exercises
-const HEAD = { word: 'شیکاری پرسیارەکان', pick: 'وەڵامی ڕاست هەڵبژێرە.', unit: 'کورتکراوەی یەکەی مەتری گونجاو بەکاربێنە.' };
-const headOf = g => Array.isArray(g) ? txt(g[1]) : g.head ? txt(g.head) : HEAD[Object.keys(g).find(k => HEAD[k])] || '';
 const plainLen = h => h.replace(/<sup>/g, '').replace(/<[^>]*>/g, '').replace(/&\w+;/g, '+').length;
 function card(s, q, v, res) {
-  const body = q.text || q.ask || '', few = q.opts && !q.row, media = /<(img|svg class="fig|table|div)/.test(body);
-  const wide = media || few || plainLen(body) > 24 || (q.sort && q.sort.length > 3);
+  const near = s.qs[q.i - 1], body = (q.text || q.ask || '') + (near && near.fig === q.fig ? '' : q.fig) + q.nte, few = q.opts && !q.row, media = /<(img|svg class="fig|table|div)/.test(body);
+  const wide = media || few || plainLen(body) > 17 || (q.sort && q.sort.length > 3);
   const st = v === 1 ? 'y' : v === 2 ? 'w' : v === 0 ? 'z' : v === 3 ? 's' : '', mark = { y: '✓', w: '✓', z: '✗', s: '•' }[st] || '';
   const ans = st && st !== 's' && !q.open ? `<span class="an">${q.ans()}</span>` : '';
   return `<a href="#q-${s.id}-${q.i}" class="qc ${st}${wide ? ' wide' : plainLen(body) > 11 ? ' sm' : ''}"><span class="qn">${no(q.n)}</span><div class="qt">${body}${q.sort ? `<div class="so">${q.sort.map(o => `<span>${o}</span>`).join('')}</div>` : ''}${few ? `<ol class="po">${q.opts.map((o, i) => `<li><i>${LET[i]}</i><span>${o}</span></li>`).join('')}</ol>` : ''}${ans}</div>${mark ? `<span class="mk">${mark}</span>` : ''}</a>`;
 }
+// what the book prints above a question: the green bar, «see example», an instruction; and the box at the side of it
+const BAR = { g: 'ڕاهێنانی ئاراستەکراو', f: 'ڕاهێنانی ئازاد', p: 'ڕاهێنان و شیکاری پرسیارەکان' };
+function before(s, q) {
+  const { bar: b = {}, see = {}, say = {}, pre = {} } = s.x, k = b[q.n];
+  return [(pre[q.n] ? `<div class="say">${pre[q.n]}</div>` : '') + (k === 'r' ? '<div class="bhd r">پێداچوونەوە</div>' : BAR[k] ? `<div class="bhd">${BAR[k]}</div>` : k ? `<div class="bhd c">${k}</div>` : '') + side(s, q, 1) + (say[q.n] ? `<div class="say">${txt(say[q.n])}</div>` : ''), see[q.n] ? `<span class="see">تەماشای نموونەی <i>${no(see[q.n])}</i></span>` : ''];
+}
+const side = (s, q, first = 0) => { const d = s.x.side && s.x.side[q.n]; return d && (d[3] || 0) === first ? `<aside class="sd${/^لەبیرت|^تێبینی/.test(d[1]) ? ' m' : ''}"><h3>${d[1]}</h3>${[].concat(d[0] || []).map(i => F.pic(i)).join('')}${d[2] ? `<p>${txt(d[2])}</p>` : ''}</aside>` : ''; };
 function board(s) {
   const t = P.t[s.id], res = s.test && t && t.end;
   const next = s.qs.find(q => s.test ? !(t && q.id in t.v) : P.a[q.id] === undefined) || s.qs[0];
@@ -143,7 +154,7 @@ function board(s) {
   app.innerHTML = `${top(`c-${s.ch.n}`, `${label(s)} ${s.t}`, s.test ? '' : `${no(done(s))}/${no(s.qs.length)}`)}<div class="in">${tabs(s, 1)}${bk(s)}
   ${res ? `<div class="score"><b>${no(t.right)} لە ${no(s.qs.length)}</b><p>پرسیارێک بکەرەوە بۆ بینینی شیکارەکەی.</p></div>` : s.test ? '<p class="key">وەڵامەکان دوای تەواوکردنی تاقیکردنەوە دەردەکەون.</p>' : ''}
   ${res ? '<button class="go wide" data-do="again">دووبارە تاقیبکەرەوە</button>' : `<a class="go wide" href="#q-${s.id}-${next.i}">${next.i ? 'بەردەوامبە لە پرسیاری ' + no(next.n) : 'دەستپێبکە'}</a>`}<div style="height:24px"></div>
-  ${s.ex.map((g, gi) => { const h = headOf(g); return `<section class="grp">${h ? `<h2>${h}</h2>` : ''}<div class="cards">${s.qs.filter(q => q.g === gi).map(q => card(s, q, val(q), res)).join('')}</div></section>`; }).join('')}</div>`;
+  ${s.ex.map((g, gi) => { const h = headOf(g), l = s.qs.filter(q => q.g === gi); if (!l.length) return ''; const [b, e] = before(s, l[0]), r = h && s.x.ref && s.x.ref[l[0].n], same = !b && !r && gi && h === headOf(s.ex[gi - 1]); return `<section class="grp">${b}${h && !same || e ? `<h2>${e}${same ? '' : h}${r ? ` <span class="rf">(${no(r)})</span>` : ''}</h2>` : ''}<div class="cards">${l.map((q, i) => (i ? `<div class="bw">${before(s, q).join('')}</div>`.replace('<div class="bw"></div>', '') : '') + card(s, q, val(q), res) + side(s, q)).join('')}</div></section>`; }).join('')}</div>`;
   // a picture or table shared by questions that follow each other is drawn once
   app.querySelectorAll('.cards').forEach(c => { let last = new Set(); c.querySelectorAll('.qc').forEach(q => { const now = new Set(); q.querySelectorAll('.qt>img,.qt>svg,.qt>table,.qt>div:not(.so)').forEach(e => { const k = e.outerHTML; now.add(k); if (last.has(k)) e.remove(); }); last = now; }); });
 }
@@ -178,7 +189,7 @@ function paint() {
   const msg = !st || q.open ? '' : right ? P.a[q.id] === 2 && !Q.res ? 'ڕاستە، لە هەوڵی دووەمدا.' : 'ڕاستە!' : Q.near && !shut ? 'بەهاکەی ڕاستە، بەڵام سادەتری بکە.' : shut ? 'ڕاست نییە.' : 'ڕاست نییە، جارێکی تر هەوڵبدەوە.';
   const self = q.open && sol && (!s.test || Q.res);
   app.innerHTML = `${top(`s-${s.id}-ex`, `پرسیاری ${no(q.n)}`, `${no(q.i + 1)}/${no(s.qs.length)}`)}<div class="in work">
-  ${q.head ? `<p class="head">${q.head}</p>` : ''}${q.text ? `<div class="ask txt">${q.text}</div>` : `<div class="ask">${q.ask}</div>`}${q.tip && !shut ? `<p class="cnt" style="white-space:normal">${q.tip}</p>` : ''}
+  ${q.head ? `<p class="head">${q.head}</p>` : ''}${q.text ? `<div class="ask txt">${q.text}${q.fig}${q.nte}</div>` : `<div class="ask">${q.ask}</div>${q.fig}${q.nte}`}${q.tip && !shut ? `<p class="cnt" style="white-space:normal">${q.tip}</p>` : ''}
   ${field}
   ${msg ? `<p class="msg ${st}" role="status">${msg}</p>` : ''}
   ${shut ? solution(q) : ''}
