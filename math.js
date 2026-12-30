@@ -12,7 +12,7 @@ const M = (() => {
     return ar(a) + (b === undefined ? '' : ',' + ar(b));
   }
   const num = s => `<bdo dir="ltr" class="n">${digits(s)}</bdo>`;
-  const OPS = { '*': '×', '/': '÷', '+': '+', '-': '−', '=': '=', '<': '&lt;', '>': '&gt;', '~': '≈', '?': '<i class="box"></i>', '%': '٪' };
+  const OPS = { '*': '×', '/': '÷', '+': '+', '-': '−', '=': '=', '<': '&lt;', '>': '&gt;', '~': '≈', '?': '<i class="box"></i>', '%': '٪', '≠': '≠', '≟': '<span class="qe">=</span>', '✓': '<b class="r">✓</b>', '✗': '<b class="r">✗</b>' };
   const VAR = /[\u0621-\u064a\u066e-\u06d3]/, NAME = { 'ه': 'هـ', 'ج': 'جـ' };
   // draws any expression, finished or half typed
   function draw(src) {
@@ -38,7 +38,7 @@ const M = (() => {
       if (x === '…') return '<span class="sep">…</span>';
       if (x === '!') return `<mark>${piece()}</mark>`;
       if (x === '_') return '';
-      if (x === '-' && (p === undefined || '([=<>+-*/:^~;,?|«‹'.includes(p))) return '<span class="u">−</span>';
+      if (x === '-' && (p === undefined || '([=<>+-*/:^~;,?|«‹≟'.includes(p))) return '<span class="u">−</span>';
       return x === '%' ? '<span class="u">٪</span>' : OPS[x] ? `<span class="o">${OPS[x]}</span>` : VAR.test(x) ? `<span class="x">${NAME[x] || x}</span>` : esc(x);
     };
     const pow = () => {

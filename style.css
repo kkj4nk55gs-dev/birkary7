@@ -100,3 +100,7 @@ figure{margin:0 0 22px}figure .ph{margin:0 auto;border-radius:12px}figcaption{te
 .po{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px 20px}.po li{display:flex;gap:8px;align-items:baseline;max-width:100%}.po i{font-style:normal;font-weight:800;color:var(--no)}.so{display:flex;flex-wrap:wrap;gap:6px 18px}
 #own{font:inherit;color:inherit;background:var(--bg);border:2px solid var(--vi);border-radius:14px;padding:12px 14px;width:100%;resize:vertical}.mine{color:var(--no);font-weight:700;border-bottom:1px solid var(--line);margin-bottom:6px;padding-bottom:8px!important}
 .qm{font-style:normal;font-weight:700;border-bottom:2px solid;padding:0 .7em;margin:0 .15em}th .en{color:#e2d3f7}.qc.sm .qt{font-size:17px!important}.qc .mx{overflow-wrap:normal}.scr{overflow-x:auto}.scr .ph{max-width:none;margin:0}
+.qe{position:relative;display:inline-block;line-height:1}.qe::before{content:"؟";position:absolute;top:-.62em;inset-inline:0;text-align:center;font-size:.62em}.op{font-size:34px;line-height:1.2;color:var(--vi)}
+.prop dl{margin:8px 0 0;display:grid;gap:10px}.prop dt{font-weight:700;color:light-dark(#0b7f86,#7ad7dc)}.prop dd{margin:0}.prop .vs,.step .vs{margin:4px 0;font-size:inherit;font-weight:600}.vs td{white-space:nowrap}
+@media(min-width:600px){.prop dl{grid-template-columns:1.4fr 1fr 1fr}}
+.mini{display:block;overflow-x:auto;max-width:100%}

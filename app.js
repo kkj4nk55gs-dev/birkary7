@@ -79,6 +79,7 @@ function block(b) {
   if (k === 'gate') return `<div class="gate"><h3>دەروازەیەک لەسەر ${x}</h3>${y ? F.pic(y) : ''}<p>${txt(z)}</p></div>`;
   if (k === 'erratum') return `<p class="err">${txt(x)}</p>`;
   if (k === 'rule') return `<div class="rule"><h3>${x}</h3><div>${txt(y)}</div>${z.map(e => `<span class="eq">${draw(e)}</span>`).join('')}</div>`;
+  if (k === 'prop') return `<div class="rule prop"><h3>${x}</h3>${y ? F.pic(y) : ''}<dl>${[2, 4, 6].map(i => `<div><dt>${b[i + 1]}</dt><dd>${txt(b[i + 2])}</dd></div>`).join('')}</dl></div>`;
   if (k === 'hint') return `<div class="hint"><h3>${x}</h3><p>${txt(y)}</p></div>`;
   if (k === 'think') return `<div class="think"><h3>${y || 'بیربکەوە و تاوتوێبکە'}</h3><ol>${x.map(t => `<li>${txt(t)}</li>`).join('')}</ol></div>`;
   if (k === 'table') return `<div class="tb">${z ? `<b>${z}</b>` : ''}<table>${x.length ? `<tr>${x.map(t => `<th>${txt(t)}</th>`).join('')}</tr>` : ''}${y.map(r => { const one = r.length > 1 && r.slice(1).every(t => t === ''); return `<tr${one ? ' class="hd"' : ''}>${one ? `<td colspan="${r.length}">${txt(r[0])}</td>` : r.map(t => `<td>${txt(t)}</td>`).join('')}</tr>`; }).join('')}</table></div>`;
