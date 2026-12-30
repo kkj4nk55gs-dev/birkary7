@@ -62,7 +62,7 @@ const F = (() => {
   // the picture itself is filled in by showPics (app.js) once pics.js has loaded
   const img = id => { const [w, h] = PICSZ[id]; return `<img class="ph" data-pic="${id}" width="${Math.round(w / 2)}" height="${Math.round(h / 2)}" alt="وێنەی لاپەڕە ${M.ar(id.split('-')[0])}">`; };
   // pictures of the teaching pages, one file each in img/
-  const pic = (id, cls = '') => { const [w, h] = IMGSZ[id], k = h < 90 ? 1.25 : w > 700 && w / h > 3 ? 1.7 : 2, i = `<img class="ph ${cls}" loading="lazy" src="img/${id}.webp" width="${Math.round(w / k)}" height="${Math.round(h / k)}" alt="وێنەی لاپەڕە ${M.ar(id.split('-')[0])}">`; return k === 1.7 ? `<div class="scr">${i}</div>` : i; };
+  const pic = (id, cls = '') => { const [w, h] = IMGSZ[id], k = h < 90 ? 1.25 : !['188-e', '194-b', '215-d'].includes(id) && w > 700 && w / h > 3 ? 1.7 : 2, i = `<img class="ph ${cls}" loading="lazy" src="img/${id}.webp" width="${Math.round(w / k)}" height="${Math.round(h / k)}" alt="وێنەی لاپەڕە ${M.ar(id.split('-')[0])}">`; return k === 1.7 ? `<div class="scr">${i}</div>` : i; };
   // rows written under each other, a line above the last
   const vs = rows => `<table class="vs">${rows.map(l => `<tr>${l.map(t => `<td>${t ? M.draw(t) : ''}</td>`).join('')}</tr>`).join('')}</table>`;
   const names = s => [...s].map(c => ({ 'ه': 'هـ', 'ج': 'جـ' })[c] || c).join('\u00a0');
