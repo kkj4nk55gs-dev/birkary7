@@ -1,0 +1,212 @@
+// Fill in book figures, now and whenever new ones are drawn.
+window.showPics = root => { if (window.PICS) root.querySelectorAll('img[data-pic]:not([src])').forEach(e => { e.src = 'data:image/webp;base64,' + PICS[e.dataset.pic]; }); };
+new MutationObserver(() => showPics(document)).observe(document.getElementById('app'), { childList: true, subtree: true });
+
+{
+const $ = (s, r = document) => r.querySelector(s), app = $('#app'), { draw, ar, esc, str } = M, SAVE = 'birkary7';
+const txt = s => String(s).replace(/\{([^{}]*)\}/g, (_, e) => draw(e)), no = n => ar(n);
+let P = { a: {}, t: {}, last: '' };            // a: answered (1 right alone, 2 solution seen, 0 wrong); t: tests
+try { const o = JSON.parse(localStorage.getItem(SAVE)); if (o && o.a && o.t) P = { ...P, ...o }; } catch {}
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(P)); } catch {} };
+
+// ---- one flat list of questions for each section
+const UN = [['سم', 'م', 'کم', 'ملم'], ['گم', 'کگم', 'تەن'], ['ملل', 'ل']];
+const SEC = new Map(CH.flatMap(c => c.sections.map(s => { s.ch = c; return [s.id, s]; })));
+for (const s of SEC.values()) {
+  const keysOf = (k, e) => (typeof k.keys === 'function' ? k.keys(e) : (k.keys || '') + (s.ch.n > 2 && !/[-^*]/.test(k.keys || '') ? '-' : ''));
+  s.qs = [];
+  s.ex.forEach((g, gi) => {
+    const add = q => s.qs.push({ ...q, g: gi, i: s.qs.length, id: `${s.id}|${q.n}` });
+    if (Array.isArray(g)) for (const x of g[2].split(';')) { const c = x.indexOf('|'), e = x.slice(c + 1), k = KIND[g[0]]; add({ n: x.slice(0, c), head: txt(g[1]), ask: k.ask(e), keys: keysOf(k, e), tip: k.tip, tap: k.tap, range: k.tap && k.range(e), near: k.near && (v => k.near(v, e)), sort: k.sort && k.sort(e),  opts: k.pick && k.pick(e), row: g[0] === 'cmp', ok: v => k.ok(v, e), ans: () => k.ans(e), how: () => k.how(e) }); }
+    else if (g.word) for (const [n, t, e, how, o = {}] of g.word) { const k = KIND[o.t || g.t || 'num']; add({ base: o.base, tap: k.tap, range: k.tap && (o.base ? Math.max(6, ...[...Object.values(o.base.pts), ...o.base.all].flatMap(p => p.split(',').map(c => Math.abs(c) + 1))) : k.range(e)), n, head: g.head, text: txt(t), keys: keysOf(k, e), tip: k.tip, opts: k.pick && k.pick(e), near: k.near && !o.near && (v => k.near(v, e)), ok: v => o.near ? Math.abs(v - e) <= o.near : k.ok(v, e), ans: () => k.ans(e), how: () => how ? how.map(txt) : k.how(e) }); }
+    else if (g.pick) for (const [n, t, opts, right, how] of g.pick) add({ n, text: txt(t), opts: opts.map(txt), ok: v => +v === right, ans: () => txt(opts[right]), how: () => (how || []).map(txt) });
+    else if (g.unit) for (const [n, t, u] of g.unit) { const opts = UN.find(l => l.includes(u)); add({ n, head: 'کورتکراوەی یەکەی مەتری گونجاو بەکاربێنە.', text: txt(t.replace('…', '<i class="box"></i> بە نزیککراوەیی.')), opts, ok: v => opts[+v] === u, ans: () => u, how: () => [] }); }
+    else for (const [n, t, a] of g.open) add({ n, text: txt(t), open: true, how: () => [].concat(a).map(txt) });
+  });
+}
+const label = s => /^\d-\d$/.test(s.id) ? no(s.id.split('-').join('–')) : '';
+const done = s => s.qs.filter(q => P.a[q.id] === 1 || P.a[q.id] === 2).length;
+const top = (back, t, r = '') => `<header class="top"><div class="in"><a href="#${back}" aria-label="گەڕانەوە">‹</a><strong>${t}</strong><span>${r}</span></div></header>`;
+
+// ---- home
+function globe() {
+  let l = '';
+  for (const k of [.2, .55, .85]) l += `<ellipse cx="150" cy="150" rx="${128 * k}" ry="128"/>`;
+  for (const y of [-92, -48, 0, 48, 92]) { const r = Math.sqrt(128 ** 2 - y * y); l += `<path d="M${150 - r} ${150 + y}Q150 ${150 + y + 22} ${150 + r} ${150 + y}"/>`; }
+  return `<svg viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f26a2e"/><stop offset=".5" stop-color="#f9c14a"/><stop offset=".52" stop-color="#8a4bb8"/><stop offset="1" stop-color="#27409a"/></linearGradient></defs><circle cx="150" cy="150" r="134" fill="url(#gs)"/><circle cx="204" cy="122" r="17" fill="#fff3c9"/><path d="M158 190h92M176 206h58M190 222h30" stroke="#ffd98a" stroke-width="4" stroke-linecap="round"/><g fill="none" stroke="#6b4a08" stroke-width="11">${l}<circle cx="150" cy="150" r="130"/></g><g fill="none" stroke="#e5b93c" stroke-width="7">${l}<circle cx="150" cy="150" r="130"/></g></svg>`;
+}
+const count = l => { const q = l.filter(s => !s.test); return [q.reduce((a, s) => a + done(s), 0), q.reduce((a, s) => a + s.qs.length, 0)]; };
+const bar = (d, n) => `<span class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></span>`;
+function home() {
+  const last = SEC.has(P.last) ? P.last : 'ready', any = Object.keys(P.a).length || Object.keys(P.t).length;
+  app.innerHTML = `<div class="hero"><div class="in"><div><h1>بیرکاری بۆ هەمووان</h1><p>پۆلی حەفتەمی بنەڕەتی</p><a class="go" href="#s-${last}">${any ? 'بەردەوامبە' : 'دەستپێبکە'}</a></div>${globe()}</div></div>
+  <div class="in"><ul class="list">${CH.map(c => { const [d, n] = count(c.sections); return `<li><a href="#c-${c.n}"><span class="no">${no(c.n)}</span><span><strong>${c.title}</strong>${bar(d, n)}</span><span class="cnt">${no(d)}/${no(n)}</span></a></li>`; }).join('')}</ul>
+  ${any ? '<section class="sec" id="wipe"><button class="plain" data-do="wipe">سڕینەوەی پێشکەوتن</button></section>' : ''}</div>`;
+}
+function chapter(c) {
+  const [d, n] = count(c.sections);
+  app.innerHTML = `${top('home', `بەشی ${no(c.n)}`, `${no(d)}/${no(n)}`)}<div class="in"><h1 class="ct">${c.title}</h1><ul class="list">${c.sections.map(s => {
+    const t = P.t[s.id], k = s.qs.length, dn = done(s);
+    return `<li><a href="#s-${s.id}"><span class="no${label(s) ? '' : ' x'}">${label(s) || (s.test ? '✓' : '•')}</span><span><strong>${s.t}</strong><small>لاپەڕە ${s.page}</small>${s.test ? '' : bar(dn, k)}</span><span class="cnt">${s.test ? (t && t.end ? `${no(t.right)}/${no(k)}` : `${no(k)} پرسیار`) : `${no(dn)}/${no(k)}`}</span></a></li>`; }).join('')}</ul></div>`;
+}
+
+// ---- learning page
+const FIG = {
+  power: () => `<div class="big">${draw('2^4')}<span><small style="color:var(--vi)">توان: ${no(4)}</small><small style="color:var(--no)">بنچینە: ${no(2)}</small></span></div>`,
+  order: () => `<ol class="order">${['کردارەکانی ناو هێماکانی یەکتربەستن ئەنجامبدە.', 'هێزەکان ئەژمێربکە (هێزەکان بدۆزەرەوە).', 'لێکبدە و دابەشبکە بەڕیز لە ڕاستەوە بۆ چەپ.', 'کۆبکەرەوە و لێدەربکە بەڕیز لە ڕاستەوە بۆ چەپ.'].map((t, i) => `<li><b>${no(i + 1)}</b>${t}</li>`).join('')}</ol>`,
+  squares: () => `<div class="tool" data-tool="sq"><label for="sqn">ڕووبەر بگۆڕە</label><input type="range" id="sqn" min="1" max="150" value="30"><div id="sqo"></div></div>`,
+  tryDiv: () => `<div class="tool" data-tool="dv"><label for="dvn">ژمارەیەک بنووسە و تاقیبکەرەوە</label><input type="text" id="dvn" inputmode="numeric" autocomplete="off" maxlength="9" value="${no(5248)}"><div class="yn" id="dvo"></div></div>`,
+  sieve: () => `<div class="tool" data-tool="sv"><p id="svm"></p><div class="sieve" id="svo"></div><div class="btns"><button class="go" data-do="sv+">هەنگاوی دواتر</button><button class="plain" data-do="sv0">سەرلەنوێ</button></div></div>`,
+  tree: () => `<div class="tool" data-tool="tr"><label for="trn">ژمارەیەک بنووسە بۆ درەختی شیتەڵ</label><input type="text" id="trn" inputmode="numeric" autocomplete="off" maxlength="4" value="${no(280)}"><div id="tro"></div></div>`,
+};
+function block(b, bi) {
+  const [k, x, y, z] = b;
+  if (FIG[k]) return FIG[k]();
+  if (k === 'p') return `<p>${txt(x)}</p>`;
+  if (k === 'rule') return `<div class="rule"><h3>${x}</h3><p>${txt(y)}</p>${z.map(e => `<span class="eq">${draw(e)}</span>`).join('')}</div>`;
+  if (k === 'hint') return `<div class="hint"><h3>${x}</h3><p>${txt(y)}</p></div>`;
+  if (k === 'think') return `<div class="think"><h3>بیربکەوە و تاوتوێبکە</h3><ol>${x.map(t => `<li>${txt(t)}</li>`).join('')}</ol></div>`;
+  if (k === 'table') return `<div style="overflow-x:auto"><table><tr>${x.map(t => `<th>${t}</th>`).join('')}</tr>${y.map(r => `<tr>${r.map(t => `<td>${txt(t)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  if (k === 'html') return txt(x);
+  if (k === 'sum') return `<div class="rule"><table class="vs">${x.map(l => `<tr>${l.map(t => `<td>${t ? draw(t).replace('class="o"', 'class="u"') : ''}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  if (k === 'ladder') return `<div class="rule"><h3>دابەشکردنی پلەدار</h3><div class="lads">${x.map(n => `<div>${KIND.fac.how(n)[1]}${draw(`${n}=${M.powers(M.primes(n))}`)}</div>`).join('')}</div></div>`;
+  if (k === 'ex') return `<div class="exm"><h2><span>نموونە:</span> ${x}</h2>${y.map((p, pi) => `<div class="part" data-b="${bi}" data-p="${pi}" data-at="1">${part(p, 1)}</div>`).join('')}</div>`;
+}
+const part = ([q, st], at) => `<p class="q">${txt(q)}</p>${st.slice(0, at).map(([e, t]) => `<div class="step">${e ? `<span class="eq">${draw(e)}</span>` : ''}${t ? e ? `<small>${txt(t)}</small>` : `<span>${txt(t)}</span>` : ''}</div>`).join('')}${at < st.length ? '<button class="plain" data-do="step">هەنگاوی دواتر</button>' : ''}`;
+const toNum = s => +s.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776).replace(/\D/g, '');
+let sv = 0;
+const TOOL = {
+  sq() { const n = +$('#sqn').value, k = Math.floor(Math.sqrt(n)), w = k * k === n ? k : k + 1; let c = '';
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const inn = x < k && y < k; c += `<i class="${inn ? '' : k * k + (x >= k ? y : w + (w - 2 - x)) < n ? 'e' : 'h'}"></i>`; }
+    $('#sqo').innerHTML = `<div class="sq" style="grid-template-columns:repeat(${w},1fr)">${c}</div><p style="text-align:center;margin-top:10px" class="eq">${k * k === n ? draw(`v${n}=${k}`) : draw(`${k * k}<${n}<${w * w}`)}</p><p style="text-align:center">${k * k === n ? 'دووجای تەواوە' : draw(`v${n}~${Math.round(Math.sqrt(n))}`)}</p>`; },
+  dv() { const n = toNum($('#dvn').value); $('#dvo').innerHTML = [2, 3, 4, 5, 6, 8, 9, 10].map(d => { const y = n > 0 && n % d === 0; return `<span class="${y ? 'y' : ''}">${no(d)} ${y ? '✓' : '✗'}</span>`; }).join(''); },
+  sv() { const ps = [2, 3, 5, 7].slice(0, Math.max(0, sv - 1)); let h = '';
+    for (let i = 1; i <= 100; i++) { const pr = ps.includes(i) || (sv >= 6 && M.isPrime(i)), off = !pr && ((sv > 0 && i === 1) || ps.some(p => i % p === 0)); h += `<button data-do="sv+" tabindex="-1" class="${pr ? 'pr' : off ? 'off' : ''}">${no(i)}</button>`; }
+    $('#svo').innerHTML = h;
+    $('#svm').textContent = sv === 0 ? 'هەموو ژمارەکان لە ١ تا ١٠٠' : sv === 1 ? 'ژمارە ١ لاببە.' : sv < 6 ? `ژمارە ${no(ps.at(-1))} دەوربدە، و ئەوانەی بەسەر ${no(ps.at(-1))} دا دابەشدەبن لاببە.` : `${no(25)} ژمارەی خۆبەش هەیە بچووکتر لە ${no(100)}.`; },
+  tr() { const n = toNum($('#trn').value); if (n < 2) return $('#tro').textContent = 'ژمارەیەکی گەورەتر لە ١ بنووسە.';
+    const nodes = [], lines = []; let leaf = 0;
+    const go = (v, y) => { const l = M.primes(v); if (l.length === 1) { const x = leaf++; nodes.push([x, y, v, 1]); return x; }
+      const f = M.factors(v), a = f.filter(d => d > 1 && d * d <= v).at(-1), p = go(a, y + 1), q = go(v / a, y + 1), x = (p + q) / 2; nodes.push([x, y, v]); lines.push([x, y, p], [x, y, q]); return x; };
+    go(n, 0); const h = Math.max(...nodes.map(c => c[1])), W = 340, sx = x => leaf === 1 ? W / 2 : W - 28 - x * (W - 56) / (leaf - 1), sy = y => 22 + y * 58;
+    $('#tro').innerHTML = `<svg class="tree" viewBox="0 0 ${W} ${sy(h) + 22}" role="img" aria-label="درەختی شیتەڵ">${lines.map(([x, y, c]) => `<line x1="${sx(x)}" y1="${sy(y) + 12}" x2="${sx(c)}" y2="${sy(y + 1) - 14}"/>`).join('')}${nodes.map(([x, y, v, p]) => `${p ? `<circle cx="${sx(x)}" cy="${sy(y)}" r="14" fill="#f2b632"/>` : ''}<text class="${p ? 'p' : ''}" x="${sx(x)}" y="${sy(y) + 6}">${no(v)}</text>`).join('')}</svg><p class="eq" style="text-align:center">${draw(`${n}=${M.powers(M.primes(n))}`)}</p>`; },
+};
+function learn(s) {
+  app.innerHTML = `${top(`c-${s.ch.n}`, `${label(s)} ${s.t}`)}<div class="in">${tabs(s, 0)}${s.goal ? `<p class="goal">${label(s) ? 'فێربە ' : ''}${s.goal}</p>` : ''}<div class="learn">${s.learn.map(block).join('')}</div><a class="go wide" href="#s-${s.id}-ex">ڕاهێنان</a></div>`;
+  sv = 0; app.querySelectorAll('[data-tool]').forEach(t => TOOL[t.dataset.tool]());
+}
+const tabs = (s, on) => s.learn ? `<nav class="tabs"><a href="#s-${s.id}" ${on ? '' : 'aria-current="page"'}>فێربوون</a><a href="#s-${s.id}-ex" ${on ? 'aria-current="page"' : ''}>ڕاهێنان</a></nav>` : '<div style="height:20px"></div>';
+
+// ---- list of exercises
+function board(s) {
+  const t = P.t[s.id], res = s.test && t && t.end;
+  const next = s.qs.find(q => s.test ? !(t && q.id in t.v) : P.a[q.id] === undefined) || s.qs[0];
+  app.innerHTML = `${top(`c-${s.ch.n}`, `${label(s)} ${s.t}`, s.test ? '' : `${no(done(s))}/${no(s.qs.length)}`)}<div class="in">${tabs(s, 1)}
+  ${res ? `<div class="score"><b>${no(t.right)} لە ${no(s.qs.length)}</b><p>پرسیارێک بکەرەوە بۆ بینینی شیکارەکەی.</p></div>` : s.test ? '<p class="key">وەڵامەکان دوای تەواوکردنی تاقیکردنەوە دەردەکەون.</p>' : ''}
+  ${res ? '<button class="go wide" data-do="again">دووبارە تاقیبکەرەوە</button>' : `<a class="go wide" href="#q-${s.id}-${next.i}">${next.i ? 'بەردەوامبە لە پرسیاری ' + no(next.n) : 'دەستپێبکە'}</a>`}<div style="height:24px"></div>
+  ${s.ex.map((g, gi) => { const l = s.qs.filter(q => q.g === gi); return `<div class="grp"><p>${Array.isArray(g) ? txt(g[1]) : g.head ? g.head : g.word ? 'شیکاری پرسیارەکان' : g.pick ? 'وەڵامی ڕاست هەڵبژێرە.' : g.unit ? 'کورتکراوەی یەکەی مەتری گونجاو بەکاربێنە.' : 'بنووسە و ڕوونبکەرەوە.'}</p><div class="chips">${l.map(q => { const v = s.test ? (res ? +!!t.ok[q.id] : t && q.id in t.v ? 3 : undefined) : P.a[q.id]; return `<a href="#q-${s.id}-${q.i}" class="${v === 1 || v === 2 ? 'y' : v === 0 ? 'z' : ''}" ${v === 3 ? 'style="outline:2px solid var(--vi)"' : ''}>${no(q.n)}${v === 1 || v === 2 ? ' ✓' : v === 0 ? ' ✗' : ''}</a>`; }).join('')}</div></div>`; }).join('')}</div>`;
+}
+
+// ---- one question
+let Q = null;   // { s, q, v: typed, st: '' | 'y' | 'z' , sol }
+function question(s, q) {
+  const t = P.t[s.id], res = s.test && t && t.end;
+  Q = { s, q, v: '', st: '', sol: false, res };
+  if (s.test && t && q.id in t.v) Q.v = t.v[q.id];
+  if (res) { Q.st = t.ok[q.id] ? 'y' : 'z'; Q.sol = true; }
+  paint();
+}
+const solution = q => `<div class="sol">${q.how().map(x => `<div>${x}</div>`).join('')}${q.open ? '' : `<div class="r">وەڵام: ${q.ans()}</div>`}</div>`;
+const CAP = { '.': ',', ':': '<span>کەرت</span>', '^': '<span>توان</span>', '*': '×', '/': '÷', ';': '؛', ',': '،', '+': '+', '-': '−', '(': '(', ')': ')', '=': '=' }, NAMES = { 'ه': 'هـ', 'ج': 'جـ' };
+function pad(q) {
+  const all = q.keys.split(''), many = all.length > 3, x = many ? [] : all;
+  const key = k => k === undefined ? '<span></span>' : `<button class="f" data-k="${k}">${CAP[k] || NAMES[k] || k}</button>`, dig = k => `<button data-k="${k}">${no(k)}</button>`;
+  return `${many ? `<div class="pad more" dir="rtl" style="grid-template-columns:repeat(${all.length > 7 ? Math.ceil(all.length / 2) : all.length},1fr)">${all.map(key).join('')}</div>` : ''}<div class="pad" dir="ltr">${[7, 8, 9].map(dig).join('')}<button class="f" data-k="del" aria-label="سڕینەوەی یەک">⌫</button>${[4, 5, 6].map(dig).join('')}${many ? '<button class="f" data-k="clr" style="grid-row:span 2">سڕینەوە</button>' : key(x[0])}${[1, 2, 3].map(dig).join('')}${many ? '' : key(x[1])}${many ? '' : x[2] ? key(x[2]) : '<button class="f" data-k="clr">سڕینەوە</button>'}${dig(0)}<button class="go" data-do="check" style="grid-column:span ${many ? 3 : 2}">${Q.s.test ? 'پاشەکەوتکردن' : 'پشکنین'}</button></div>`;
+}
+function paint() {
+  const { s, q, v, st, sol } = Q, right = st === 'y', shut = right || sol, next = s.qs[q.i + 1];
+  const opts = q.opts && `<div class="opts${q.row ? ' row' : ''}">${q.opts.map((o, i) => `<button data-pick="${i}" ${shut ? 'disabled' : ''} class="${shut && q.ok(i) ? 'y' : String(i) === v && v !== '' ? (st === 'z' ? 'z' : 'sel') : ''}">${o}</button>`).join('')}</div>`;
+  const nav = next ? `<a class="go" href="#q-${s.id}-${next.i}" id="next">دواتر</a>` : s.test && !Q.res ? '<button class="go" data-do="finish">تەواوکردن</button>' : `<a class="go" href="#s-${s.id}-ex">تەواو</a>`;
+  app.innerHTML = `${top(`s-${s.id}-ex`, `پرسیاری ${no(q.n)}`, `${no(q.i + 1)}/${no(s.qs.length)}`)}<div class="in work">
+  ${q.head ? `<p class="head">${q.head}</p>` : ''}${q.text ? `<div class="ask txt">${q.text}</div>` : `<div class="ask">${q.ask}</div>`}${q.tip && !shut ? `<p class="cnt" style="white-space:normal">${q.tip}</p>` : ''}
+  ${q.open ? '' : opts ? opts : q.sort ? `<div class="srt ${st}">${q.sort.map((o, i) => { const p = v === '' ? -1 : v.split(',').indexOf(String(i)); return `<button data-sort="${i}" ${shut ? 'disabled' : ''} class="${p < 0 ? '' : 'sel'}">${p < 0 ? '' : `<b>${no(p + 1)}</b>`}${o}</button>`; }).join('')}</div>` : q.tap ? `<div id="tap" class="tapp ${st}">${q.tap === 'plane' ? F.plane({ ...(q.base ? q.base.pts : {}), ...(v ? { _v: v } : {}) }, { n: q.range, join: q.base && q.base.join }) : F.line(...q.range, v ? [+v] : [])}</div>${v && q.tap === 'plane' ? `<p class="eq" style="text-align:center">${draw(`(${v})`)}</p>` : v ? '' : '<p class="cnt" style="white-space:normal">پەنجە لەسەر شوێنەکە دابنێ.</p>'}` : `<div class="out ${st}" id="out" aria-live="polite">${v ? draw(v) : ''}${shut ? '' : '<i class="c"></i>'}</div>`}
+  ${st && !(sol && !right && !Q.res) ? `<p class="msg ${st}" role="status">${right ? 'ڕاستە!' : Q.near && !Q.res ? 'بەهاکەی ڕاستە، بەڵام سادەتری بکە.' : 'ڕاست نییە' + (Q.res ? '.' : '، دووبارە هەوڵبدەوە.')}</p>` : ''}
+  ${sol ? solution(q) : ''}
+  ${shut || q.open || q.opts ? '' : q.tap || q.sort ? `<button class="go wide" data-do="check">${s.test ? 'پاشەکەوتکردن' : 'پشکنین'}</button>` : pad(q)}
+  ${q.open && sol && !s.test ? '<div class="btns"><button class="go" data-mark="1">زانیم</button><button class="plain" data-mark="0">نەمزانی</button></div>' : ''}
+  <div class="btns">${s.test && !Q.res ? `<a class="plain" style="display:grid;place-items:center;text-decoration:none" href="#s-${s.id}-ex">لیستی پرسیارەکان</a>${nav}` : shut ? (sol ? '' : '<button class="plain" data-do="sol">شیکار ببینە</button>') + (q.open && !Q.res ? '' : nav) : `<button class="${q.open ? 'go' : 'plain'}" data-do="sol">${q.open ? 'وەڵام ببینە' : 'شیکار ببینە'}</button>${q.open ? '' : `<a class="plain" style="display:grid;place-items:center;text-decoration:none" href="#${next ? `q-${s.id}-${next.i}` : `s-${s.id}-ex`}">بازدان</a>`}`}</div></div>`;
+}
+function check() {
+  const { s, q, v } = Q; if (v === '' || Q.st === 'y') return;
+  if (s.test) { const t = P.t[s.id] ||= { v: {}, ok: {}, end: false, right: 0 }; t.v[q.id] = v; save(); const n = s.qs[q.i + 1]; if (n) location.hash = `q-${s.id}-${n.i}`; else finish(); return; }
+  const y = q.ok(v); Q.st = y ? 'y' : 'z'; Q.near = !y && !!q.near && q.near(v);
+  if (Q.near) return paint();
+  if (P.a[q.id] !== 1) P.a[q.id] = y ? 1 : 0;
+  save(); paint();
+}
+function finish() {
+  const s = Q.s, t = P.t[s.id] ||= { v: {}, ok: {}, end: false, right: 0 };
+  t.ok = {}; for (const q of s.qs) if (q.id in t.v && q.ok(t.v[q.id])) t.ok[q.id] = 1;
+  t.right = Object.keys(t.ok).length; t.end = true; save();
+  if (location.hash === `#s-${s.id}-ex`) route(); else location.hash = `s-${s.id}-ex`;
+}
+function press(k) {
+  if (!Q || Q.q.opts || Q.q.tap || Q.q.sort || Q.q.open || Q.st === 'y' || Q.sol) return;
+  let v = Q.v;
+  if (k === 'del') v = v.slice(0, -1); else if (k === 'clr') v = '';
+  else if (/\d/.test(k)) v = v.length < 60 ? v + k : v;
+  else if (Q.q.keys.includes(k)) {
+    const can = M.can(v, k);
+    if (can) v += k;
+  }
+  Q.v = v;
+  if (Q.st) { Q.st = ''; paint(); } else $('#out').innerHTML = (v ? draw(v) : '') + '<i class="c"></i>';
+}
+
+// ---- events
+app.addEventListener('click', e => {
+  const pl = e.target.closest('#tap svg');
+  if (pl && Q.st !== 'y' && !Q.sol) {
+    const r = pl.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    if (Q.q.tap === 'line') { const a = +pl.dataset.a, n = pl.dataset.b - a; Q.v = String(Math.round(Math.max(0, Math.min(1, (fx * 330 - 18) / 294)) * n * 20) / 20 + a); }
+    else { const n = +pl.dataset.n, W = 2 * (n * 24 + 16), f = v => Math.max(-n, Math.min(n, Math.round((v * W - W / 2) / 24))) || 0; Q.v = `${f(fx)},${-f(fy) || 0}`; }
+    Q.st = ''; return paint();
+  }
+  const b = e.target.closest('button'); if (!b) return;
+  const { k, pick, mark, do: d } = b.dataset;
+  if (k) return press(k);
+  if (b.dataset.sort) { const i = b.dataset.sort, l = Q.v === '' ? [] : Q.v.split(','), at = l.indexOf(i); at < 0 ? l.push(i) : l.splice(at, 1); Q.v = l.join(); Q.st = ''; return paint(); }
+  if (pick) { Q.v = pick; Q.st = ''; return check(); }
+  if (mark) { P.a[Q.q.id] = +mark; save(); const n = Q.s.qs[Q.q.i + 1]; return location.hash = n ? `q-${Q.s.id}-${n.i}` : `s-${Q.s.id}-ex`; }
+  if (d === 'check') check();
+  if (d === 'sol') { Q.sol = true; if (!Q.q.open && P.a[Q.q.id] === undefined) { P.a[Q.q.id] = 0; save(); } paint(); }
+  if (d === 'finish') finish();
+  if (d === 'again') { const s = cur(); delete P.t[s.id]; save(); route(); }
+  if (d === 'step') { const p = b.closest('.part'), at = ++p.dataset.at; p.innerHTML = part(cur().learn[p.dataset.b][2][p.dataset.p], at); }
+  if (d === 'sv+') { sv = Math.min(6, sv + 1); TOOL.sv(); }
+  if (d === 'sv0') { sv = 0; TOOL.sv(); }
+  if (d === 'wipe') $('#wipe').innerHTML = '<p>هەموو پێشکەوتنەکەت دەسڕێتەوە؟</p><div class="btns"><button class="plain" data-do="wipe!">بەڵێ، بیسڕەوە</button><button class="go" data-do="keep">نەخێر</button></div>';
+  if (d === 'wipe!') { P = { a: {}, t: {}, last: '' }; save(); route(); }
+  if (d === 'keep') route();
+});
+app.addEventListener('input', e => { const t = e.target.closest('[data-tool]'); if (t) TOOL[t.dataset.tool](); });
+addEventListener('keydown', e => {
+  if (!location.hash.startsWith('#q-') || e.metaKey || e.ctrlKey || e.target.matches('input')) return;
+  const k = e.key.replace(/[٠-٩]/, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/, d => d.charCodeAt(0) - 1776);
+  if (k === 'Enter' && !e.target.matches('button,a')) { e.preventDefault(); return Q.st === 'y' ? $('#next')?.click() : check(); }
+  if (k === 'Backspace') { e.preventDefault(); press('del'); }
+  if (k === '،') press(','); if (/^[\d.*^;:/+()\u0621-\u06d3-]$/.test(k)) press(k); if (k === ',') press('.');
+});
+const at = () => location.hash.slice(1).match(/^([sqc])-(.+?)(?:-(ex))?$/) || [];
+function cur() { let [, k, id] = at(); if (k === 'q') id = id.replace(/-\d+$/, ''); return SEC.get(id); }
+function route() {
+  const [, k, id, ex] = at(), s = cur();
+  if (!s) { const c = k === 'c' && CH.find(c => c.n === +id); c ? chapter(c) : home(); }
+  else { if (!s.test && P.last !== s.id) { P.last = s.id; save(); }
+    if (k === 'q') { const q = s.qs[+id.match(/-(\d+)$/)?.[1]]; q ? question(s, q) : board(s); } else if (ex || !s.learn) board(s); else learn(s); }
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+route();
+globalThis.B7 = { SEC };
+}
