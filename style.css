@@ -120,3 +120,4 @@ td .mx,td .n{white-space:nowrap}.mini td>.ph,.mini td>.scr{min-width:96px}
 
 .qt .ph,.qt .scr{margin-inline-start:-44px;max-width:calc(100% + 44px)}.qt .scr .ph{margin:8px 0;max-width:none}.ldq{font-size:.86em;color:var(--dim);margin-bottom:8px}
 .scr.xs:after{content:"↔";display:block;position:sticky;inset-inline-start:0;text-align:center;color:var(--dim);line-height:1}
+.qt.io>.ph:first-child,.qt.io>.scr:first-child{margin-inline-start:0;max-width:100%}
