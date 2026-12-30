@@ -22,6 +22,7 @@ const M = (() => {
     const atom = () => {
       const p = t[i - 1], x = t[i++];
       if (x === undefined) return '<i class="box"></i>';
+      if (x === '#') return `<bdo dir="ltr" class="n">${ar(t[i++]).replace('.', ',')}</bdo>`;   // digits joined, no gaps
       if (/[\d.]/.test(x)) return num(x) + (t[i] === '_' ? (i++, '<span class="gap"></span>') : '');
       if (x === '(' || x === '[') {
         const end = x === '(' ? ')' : ']'; let h = '';
@@ -29,6 +30,7 @@ const M = (() => {
         const shut = t[i] === end; if (shut) i++;
         return `<span class="g">${x}${h}${shut ? end : ''}</span>`;
       }
+      if (x === '«' || x === '‹') { const end = x === '«' ? '»' : '›'; let h = ''; while (i < t.length && t[i] !== end) h += piece(); i++; return `<span class="c${x === '«' ? 'r' : 'b'}">${h}</span>`; }
       if (x === 'v') return `<span class="rt"><svg viewBox="0 0 10 20" preserveAspectRatio="none" aria-hidden="true"><path d="M10 11 L8 9.5 L4.5 19 L0 .7" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><span>${bare(atom())}</span></span>`;
       if (x === '|') { let h = ''; while (i < t.length && t[i] !== '|') h += piece(); i++; return `<span class="ab">${h}</span>`; }
       if (x === ';') return '<span class="sep">؛</span>';
@@ -36,7 +38,7 @@ const M = (() => {
       if (x === '…') return '<span class="sep">…</span>';
       if (x === '!') return `<mark>${piece()}</mark>`;
       if (x === '_') return '';
-      if (x === '-' && (p === undefined || '([=<>+-*/:^~;,?|'.includes(p))) return '<span class="u">−</span>';
+      if (x === '-' && (p === undefined || '([=<>+-*/:^~;,?|«‹'.includes(p))) return '<span class="u">−</span>';
       return x === '%' ? '<span class="u">٪</span>' : OPS[x] ? `<span class="o">${OPS[x]}</span>` : VAR.test(x) ? `<span class="x">${NAME[x] || x}</span>` : esc(x);
     };
     const pow = () => {
