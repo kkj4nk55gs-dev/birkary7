@@ -1,6 +1,6 @@
 // Chapter 5: plane figures (book pages 182-231).
 {
-const I = F.img, A = F.ang, N = F.names, P = s => 'پ ' + A(s);
+const I = F.img, A = F.ang, N = F.names, P = s => 'پ ' + A(s);
 const two = (a, b) => `${A(a)} و ${A(b)}`;
 const PL = [0, 0, 0, 'سێگۆشە', 'چوارلا', 'پێنجلا', 'شەشلا', 'حەوتلا', 'هەشتلا', 'نۆلا', 'دەلا'];
 const REL = ['تەریبن', 'ئەستوونن', 'تەکولۆن'];

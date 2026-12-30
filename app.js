@@ -4,7 +4,9 @@ new MutationObserver(() => showPics(document)).observe(document.getElementById('
 
 {
 const $ = (s, r = document) => r.querySelector(s), app = $('#app'), { draw, ar, esc, str } = M, SAVE = 'birkary7';
-const txt = s => String(s).replace(/\{([^{}]*)\}/g, (_, e) => draw(e)).replace(/\[\[(.*?)\]\]/g, '<b class="hl">$1</b>'), no = n => ar(n);
+// names of points stay together («م ن»), and so does a number with its unit
+const GLUE = /(^|[\s(=،>])([ء-ي]ـ?) (?=[ء-ي]ـ?(?:[\s.،؛؟)=<:]|$))/g;
+const txt = s => String(s).replace(GLUE, '$1$2\u00a0').replace(/\} (?=سم|ملم)/g, '}\u00a0').replace(/\}(?=سم|ملم|م(?![ء-ۿ]))/g, '}\u2060').replace(/\{([^{}]*)\}/g, (_, e) => draw(e)).replace(/\[\[(.*?)\]\]/g, '<b class="hl">$1</b>'), no = n => ar(n);
 let P = { a: {}, t: {}, v: {}, w: {}, last: '' };   // a: 1 right at once, 2 right at the second try, 0 to do again; v: what was answered; w: one wrong try so far; t: tests
 try { const o = JSON.parse(localStorage.getItem(SAVE)); if (o && o.a && o.t) P = { ...P, ...o }; } catch {}
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(P)); } catch {} };
@@ -52,7 +54,7 @@ const bar = (d, n) => `<span class="bar"><i style="width:${n ? d / n * 100 : 0}%
 function home() {
   const last = SEC.has(P.last) ? P.last : 'open1', any = Object.keys(P.a).length || Object.keys(P.t).length;
   app.innerHTML = `<div class="hero"><div class="in"><div><h1>بیرکاری بۆ هەمووان</h1><p>پۆلی حەفتەمی بنەڕەتی</p><a class="go" href="#s-${last}">${any ? 'بەردەوامبە' : 'دەستپێبکە'}</a></div>${globe()}</div></div>
-  <div class="in"><ul class="list">${CH.map(c => { const [d, n] = count(c.sections); return `<li><a href="#c-${c.n}"><span class="no">${no(c.n)}</span><span><strong>${c.title}</strong>${bar(d, n)}</span><span class="cnt">${no(d)}/${no(n)}</span></a></li>`; }).join('')}</ul>
+  <div class="in"><ul class="list">${CH.map(c => { const [d, n] = count(c.sections); return `<li><a href="#c-${c.n}"><span class="no">${no(c.n)}</span><span><strong>${c.title}</strong>${bar(d, n)}</span><span class="cnt">${no(d)}/${no(n)}</span></a></li>`; }).join('')}<li><a href="#s-words"><span class="no x">ئـ</span><span><strong>فەرهەنگۆک</strong><bdi class="en">Glossary</bdi><small>لاپەڕە ٢٧٠–٢٨٣</small></span><span class="cnt"></span></a></li></ul>
   ${any ? '<section class="sec" id="wipe"><button class="plain" data-do="wipe">سڕینەوەی پێشکەوتن</button></section>' : ''}</div>`;
 }
 function chapter(c) {
@@ -126,6 +128,20 @@ function learn(s) {
   sv = 0; app.querySelectorAll('[data-tool]').forEach(t => TOOL[t.dataset.tool]());
 }
 const tabs = (s, on) => s.learn && s.qs.length ? `<nav class="tabs"><a href="#s-${s.id}" ${on ? '' : 'aria-current="page"'}>فێربوون</a><a href="#s-${s.id}-ex" ${on ? 'aria-current="page"' : ''}>ڕاهێنان</a></nav>` : '<div style="height:20px"></div>';
+// ---- glossary
+const WB = { id: 'words', page: '٢٧٠–٢٨٣' };
+const fold = s => s.toLowerCase().replace(/[\u064b-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/[كک]/g, 'ک').replace(/[يىێئ]/g, 'ی').replace(/ۆ/g, 'و').replace(/ڕ/g, 'ر').replace(/ڵ/g, 'ل').replace(/[ةە]/g, 'ه');
+const GL = WORDS.split('\n').filter(l => l[0] !== '@').map(l => l[0] === '#' ? l.slice(1) : l.split('|'));
+function glossary(f = '') {
+  const q = fold(f.trim()), l = q ? GL.filter(r => Array.isArray(r) && fold(r.join('|')).includes(q)) : GL;
+  $('#gl').innerHTML = l.length ? `<table class="gl"><thead><tr><th>کوردی</th><th>عربي</th><th><bdi class="en">English</bdi></th></tr></thead><tbody>${l.map((r, i) => Array.isArray(r) ? `<tr><td>${r[0]}</td><td lang="ar">${r[1]}</td><td><bdi class="en" lang="en">${r[2]}</bdi></td></tr>` : `<tr class="hd" id="g${i}"><td colspan="3">${r}</td></tr>`).join('')}</tbody></table>` : '<p class="key">هیچ وشەیەک نەدۆزرایەوە.</p>';
+}
+function words() {
+  app.innerHTML = `${top('home', 'فەرهەنگۆک')}<div class="in"><div class="ttl"><div><h1>فەرهەنگۆک</h1><bdi class="en">Glossary</bdi></div></div>${bk(WB)}
+  <input id="gq" type="search" autocomplete="off" placeholder="گەڕان: کوردی، عربي، English" aria-label="گەڕان لە فەرهەنگۆک">
+  <nav class="abc" aria-label="پیتەکان">${GL.map((r, i) => Array.isArray(r) ? '' : `<button data-do="abc" data-i="${i}">${r}</button>`).join('')}</nav><div id="gl"></div></div>`;
+  glossary();
+}
 // ---- the scanned pages of the book
 function book(s) {
   const [a, b = a] = s.page.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).split('–').map(Number); let h = '';
@@ -148,7 +164,7 @@ function before(s, q) {
   const { bar: b = {}, see = {}, say = {}, pre = {} } = s.x, k = b[q.n];
   return [(pre[q.n] ? `<div class="say">${pre[q.n]}</div>` : '') + (k === 'r' ? '<div class="bhd r">پێداچوونەوە</div>' : BAR[k] ? `<div class="bhd">${BAR[k]}</div>` : k ? `<div class="bhd c">${k}</div>` : '') + side(s, q, 1) + (say[q.n] ? `<div class="say">${txt(say[q.n])}</div>` : ''), see[q.n] ? `<span class="see">تەماشای نموونەی <i>${no(see[q.n])}</i></span>` : ''];
 }
-const side = (s, q, first = 0) => { const d = s.x.side && s.x.side[q.n]; return d && (d[3] || 0) === first ? `<aside class="sd${/^لەبیرت|^تێبینی/.test(d[1]) ? ' m' : ''}"><h3>${d[1]}</h3>${[].concat(d[0] || []).map(i => F.pic(i)).join('')}${d[2] ? `<p>${txt(d[2])}</p>` : ''}</aside>` : ''; };
+const side = (s, q, first = 0) => { const d = s.x.side && s.x.side[q.n]; return d && (d[3] || 0) === first ? `<aside class="sd${/^لەبیرت|^تێبینی|^یارمەتی|^ئاگادار/.test(d[1]) ? ' m' : ''}"><h3>${d[1]}</h3>${[].concat(d[0] || []).map(i => F.pic(i)).join('')}${d[2] ? `<p>${txt(d[2])}</p>` : ''}</aside>` : ''; };
 function board(s) {
   const t = P.t[s.id], res = s.test && t && t.end;
   const next = s.qs.find(q => s.test ? !(t && q.id in t.v) : P.a[q.id] === undefined) || s.qs[0];
@@ -257,9 +273,10 @@ app.addEventListener('click', e => {
   if (d === 'sv0') { sv = 0; TOOL.sv(); }
   if (d === 'wipe') $('#wipe').innerHTML = '<p>هەموو پێشکەوتنەکەت دەسڕێتەوە؟</p><div class="btns"><button class="plain" data-do="wipe!">بەڵێ، بیسڕەوە</button><button class="go" data-do="keep">نەخێر</button></div>';
   if (d === 'wipe!') { P = { a: {}, t: {}, v: {}, w: {}, last: '' }; save(); route(); }
+  if (d === 'abc') { const g = $('#gq'); if (g.value) { g.value = ''; glossary(); } $('#g' + e.target.closest('[data-i]').dataset.i).scrollIntoView({ block: 'start' }); }
   if (d === 'keep') route();
 });
-app.addEventListener('input', e => { if (e.target.id === 'own') { Q.v = e.target.value; return; } const t = e.target.closest('[data-tool]'); if (t) TOOL[t.dataset.tool](); });
+app.addEventListener('input', e => { if (e.target.id === 'own') { Q.v = e.target.value; return; } if (e.target.id === 'gq') return glossary(e.target.value); const t = e.target.closest('[data-tool]'); if (t) TOOL[t.dataset.tool](); });
 addEventListener('keydown', e => {
   if (!location.hash.startsWith('#q-') || e.metaKey || e.ctrlKey || e.target.matches('input,textarea')) return;
   const k = e.key.replace(/[٠-٩]/, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/, d => d.charCodeAt(0) - 1776);
@@ -271,12 +288,15 @@ const at = () => location.hash.slice(1).match(/^([sqcb])-(.+?)(?:-(ex))?$/) || [
 function cur() { let [, k, id] = at(); if (k === 'q') id = id.replace(/-\d+$/, ''); return SEC.get(id); }
 function route() {
   const [, k, id, ex] = at(), s = cur();
-  if (!s) { const c = k === 'c' && CH.find(c => c.n === +id); c ? chapter(c) : home(); }
+  if (id === 'words') { k === 'b' ? book(WB) : words(); }
+  else if (!s) { const c = k === 'c' && CH.find(c => c.n === +id); c ? chapter(c) : home(); }
   else { if (!s.test && P.last !== s.id) { P.last = s.id; save(); }
     if (k === 'q') { const q = s.qs[+id.match(/-(\d+)$/)?.[1]]; q ? question(s, q) : board(s); } else if (k === 'b') book(s); else if (s.qs.length && (ex || !s.learn)) board(s); else learn(s); }
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
+
+globalThis.ANIM && (ANIM.txt = txt);
 route();
 globalThis.B7 = { SEC, solve() { Q.sol = true; paint(); } };
 }

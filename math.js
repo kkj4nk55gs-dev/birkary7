@@ -53,6 +53,8 @@ const M = (() => {
     };
     let h = '';
     while (i < t.length) h += piece();
+    // a sign never leaves its number at the end of a line
+    h = h.replace(/(<span class="u">−<\/span>)(<bdo[^>]*>[^<]*<\/bdo>|<span class="x">[^<]*<\/span>)/g, '<span class="nw">$1$2</span>');
     return `<span class="mx" dir="rtl">${h}</span>`;
   }
 
