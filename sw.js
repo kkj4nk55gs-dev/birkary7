@@ -1,6 +1,6 @@
 // Works offline: serve the saved copy at once, refresh it in the background.
 // After any change of the files raise V here and "?v=" in index.html together, so that old and new files never mix.
-const V = 3, C = 'birkary7-' + V, FILES = ['./', 'icon-192.png', ...'style.css math.js kinds.js sizes.js pages.js figs.js ch1.js ch2.js ch3.js ch4.js ch5.js ch6.js learn1.js learn2.js learn3.js learn4.js learn5.js learn6.js words.js extra.js anim.js clips.js clips1.js app.js pics.js'.split(' ').map(f => `${f}?v=${V}`)];
+const V = 4, C = 'birkary7-' + V, FILES = ['./', 'icon-192.png', ...'style.css math.js kinds.js sizes.js pages.js figs.js ch1.js ch2.js ch3.js ch4.js ch5.js ch6.js learn1.js learn2.js learn3.js learn4.js learn5.js learn6.js words.js extra.js anim.js clips.js clips1.js clips2.js app.js pics.js'.split(' ').map(f => `${f}?v=${V}`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => /^birkary7(-|$)/.test(k) && k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
