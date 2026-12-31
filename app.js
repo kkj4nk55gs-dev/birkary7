@@ -81,7 +81,7 @@ const see = k => `<button class="see" data-clip="${k}" aria-expanded="false"><sv
 const clip = pi => { const k = `${LS.id}|${exn - 1}|${pi}`; return globalThis.ANIM && ANIM.has(k) ? see(k) : ''; };
 // exercises: the clip is made from the numbers of the question
 const QC = new Map();
-const qclip = q => { if (!q.kd || typeof CL === 'undefined') return ''; const k = 'q|' + q.id; if (!QC.has(k)) { const c = CL.auto(q.kd, q.e, q.how(), q.i); QC.set(k, !!c); if (c) ANIM.CLIP[k] = () => c; } return QC.get(k) ? see(k) : ''; };
+const qclip = q => { if (typeof CL === 'undefined') return ''; const k = 'q|' + q.id; if (!QC.has(k)) { const c = (q.kd && !CQ.plan[q.id] && !CQ.Q[q.id] && CL.auto(q.kd, q.e, q.how(), q.i)) || CQ.clip(q); QC.set(k, !!c); if (c) ANIM.CLIP[k] = () => c; } return QC.get(k) ? see(k) : ''; };
 const LET = 'أبجدهـوز'.match(/هـ|./g);
 let exn = 0;
 function block(b) {
