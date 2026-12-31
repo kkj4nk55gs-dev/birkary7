@@ -7,7 +7,7 @@ const $ = (s, r = document) => r.querySelector(s), app = $('#app'), { draw, ar, 
 // names of points stay together («م ن»), and so does a number with its unit
 const GLUE = /(^|[\s(=،>])([ء-ي]ـ?) (?=[ء-ي]ـ?(?:[\s.،؛؟)=<:]|$))/g;
 const txt = s => String(s).replace(GLUE, '$1$2\u00a0').replace(/\} (?=سم|ملم)/g, '}\u00a0').replace(/\}(?=سم|ملم|م(?![ء-ۿ]))/g, '}\u2060').replace(/\{([^{}]*)\}/g, (_, e) => draw(e)).replace(/\[\[(.*?)\]\]/g, '<b class="hl">$1</b>'), no = n => ar(n);
-let P = { a: {}, t: {}, v: {}, w: {}, last: '' };   // a: 1 right at once, 2 right at the second try, 0 to do again; v: what was answered; w: one wrong try so far; t: tests
+let P = { a: {}, t: {}, v: {}, w: {}, last: '' };   // a: 1 right at once, 2 right at the second try, 0 to do again; v: what was answered; w: one wrong try so far
 try { const o = JSON.parse(localStorage.getItem(SAVE)); if (o && o.a && o.t) P = { ...P, ...o }; } catch {}
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(P)); } catch {} };
 
@@ -38,6 +38,9 @@ for (const s of SEC.values()) {
     else for (const [n, t, a] of g.open) add({ n, text: txt(t), open: true, how: () => [].concat(a).map(txt) });
   });
 }
+// answers given in a test before release 12 waited for its end: they are marked now
+for (const [id, t] of Object.entries(P.t)) for (const q of SEC.get(id)?.qs || []) { const v = (t.v || {})[q.id]; if (v === undefined || v === '' || q.id in P.a || q.open && !t.end) continue; P.a[q.id] = +!!(q.open ? t.ok[q.id] : q.ok(v)); P.v[q.id] = v; }
+if (Object.keys(P.t).length) { P.t = {}; save(); }
 const label = s => /^\d-\d$/.test(s.id) ? no(s.id.split('-').join('–')) : '';
 const done = s => s.qs.filter(q => P.a[q.id] === 1 || P.a[q.id] === 2).length;
 const top = (back, t, r = '') => `<header class="top"><div class="in"><a href="#${back}" aria-label="گەڕانەوە">‹</a><strong>${t}</strong><span>${r}</span></div></header>`;
@@ -53,7 +56,7 @@ function globe() {
 const count = l => { const q = l.filter(s => !s.test); return [q.reduce((a, s) => a + done(s), 0), q.reduce((a, s) => a + s.qs.length, 0)]; };
 const bar = (d, n) => `<span class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></span>`;
 function home() {
-  const last = SEC.has(P.last) ? P.last : 'open1', any = Object.keys(P.a).length || Object.keys(P.t).length;
+  const last = SEC.has(P.last) ? P.last : 'open1', any = Object.keys(P.a).length;
   app.innerHTML = `<div class="hero"><div class="in"><div><h1>بیرکاری بۆ هەمووان</h1><p>پۆلی حەفتەمی بنەڕەتی</p><a class="go" href="#s-${last}">${any ? 'بەردەوامبە' : 'دەستپێبکە'}</a></div>${globe()}</div></div>
   <div class="in"><ul class="list">${CH.map(c => { const [d, n] = count(c.sections); return `<li><a href="#c-${c.n}"><span class="no">${no(c.n)}</span><span><strong>${c.title}</strong>${bar(d, n)}</span><span class="cnt">${no(d)}/${no(n)}</span></a></li>`; }).join('')}<li><a href="#s-words"><span class="no x">ئـ</span><span><strong>فەرهەنگۆک</strong><bdi class="en">Glossary</bdi><small>لاپەڕە ٢٧٠–٢٨٣</small></span><span class="cnt"></span></a></li></ul>
   ${any ? '<section class="sec" id="wipe"><button class="plain" data-do="wipe">سڕینەوەی پێشکەوتن</button></section>' : ''}<p class="ver">وەشانی ${no(VER)}</p></div>`;
@@ -61,8 +64,8 @@ function home() {
 function chapter(c) {
   const [d, n] = count(c.sections);
   app.innerHTML = `${top('home', `بەشی ${no(c.n)}`, `${no(d)}/${no(n)}`)}<div class="in"><h1 class="ct">${c.title}</h1><ul class="list">${c.sections.map(s => {
-    const t = P.t[s.id], k = s.qs.length, dn = done(s);
-    return `<li><a href="#s-${s.id}"><span class="no${label(s) ? '' : ' x'}">${label(s) || (s.test ? '✓' : '•')}</span><span><strong>${s.t}</strong>${s.en ? `<bdi class="en">${s.en}</bdi>` : ''}<small>لاپەڕە ${s.page}</small>${s.test || !k ? '' : bar(dn, k)}</span><span class="cnt">${!k ? '' : s.test ? (t && t.end ? `${no(t.right)}/${no(k)}` : `${no(k)} پرسیار`) : `${no(dn)}/${no(k)}`}</span></a></li>`; }).join('')}</ul></div>`;
+    const k = s.qs.length, dn = done(s);
+    return `<li><a href="#s-${s.id}"><span class="no${label(s) ? '' : ' x'}">${label(s) || (s.test ? '✓' : '•')}</span><span><strong>${s.t}</strong>${s.en ? `<bdi class="en">${s.en}</bdi>` : ''}<small>لاپەڕە ${s.page}</small>${s.test || !k ? '' : bar(dn, k)}</span><span class="cnt">${!k ? '' : s.test && !s.qs.some(q => q.id in P.a) ? `${no(k)} پرسیار` : `${no(dn)}/${no(k)}`}</span></a></li>`; }).join('')}</ul></div>`;
 }
 
 // ---- learning page
@@ -174,11 +177,9 @@ function before(s, q) {
 }
 const side = (s, q, first = 0) => { const d = s.x.side && s.x.side[q.n]; return d && (d[3] || 0) === first ? `<aside class="sd${/^لەبیرت|^تێبینی|^یارمەتی|^ئاگادار/.test(d[1]) ? ' m' : ''}"><h3>${d[1]}</h3>${[].concat(d[0] || []).map(i => F.pic(i)).join('')}${d[2] ? `<p>${txt(d[2])}</p>` : ''}</aside>` : ''; };
 function board(s) {
-  const t = P.t[s.id], res = s.test && t && t.end;
-  const next = s.qs.find(q => s.test ? !(t && q.id in t.v) : P.a[q.id] === undefined) || s.qs[0];
-  const val = q => s.test ? (res ? +!!t.ok[q.id] : t && q.id in t.v ? 3 : undefined) : P.a[q.id];
-  app.innerHTML = `${top(`c-${s.ch.n}`, `${label(s)} ${s.t}`, s.test ? '' : `${no(done(s))}/${no(s.qs.length)}`)}<div class="in">${tabs(s, 1)}${bk(s)}
-  ${res ? `<div class="score"><b>${no(t.right)} لە ${no(s.qs.length)}</b><p>پرسیارێک بکەرەوە بۆ بینینی شیکارەکەی.</p></div>` : s.test ? '<p class="key">وەڵامەکان دوای تەواوکردنی تاقیکردنەوە دەردەکەون.</p>' : ''}
+  const next = s.qs.find(q => P.a[q.id] === undefined) || s.qs[0], res = s.test && s.qs.every(q => q.id in P.a), val = q => P.a[q.id];
+  app.innerHTML = `${top(`c-${s.ch.n}`, `${label(s)} ${s.t}`, `${no(done(s))}/${no(s.qs.length)}`)}<div class="in">${tabs(s, 1)}${bk(s)}
+  ${res ? `<div class="score"><b>${no(done(s))} لە ${no(s.qs.length)}</b><p>پرسیارێک بکەرەوە بۆ بینینی شیکارەکەی.</p></div>` : ''}
   ${res ? '<button class="go wide" data-do="again">دووبارە تاقیبکەرەوە</button>' : `<a class="go wide" href="#q-${s.id}-${next.i}">${next.i ? 'بەردەوامبە لە پرسیاری ' + no(next.n) : 'دەستپێبکە'}</a>`}<div style="height:24px"></div>
   ${s.ex.map((g, gi) => { const h = headOf(g), l = s.qs.filter(q => q.g === gi); if (!l.length) return ''; const [b, e] = before(s, l[0]), r = h && s.x.ref && s.x.ref[l[0].n], same = !b && !r && gi && h === headOf(s.ex[gi - 1]); return `<section class="grp">${b}${h && !same || e ? `<h2>${e}${same ? '' : h}${r ? ` <span class="rf">(${no(r)})</span>` : ''}</h2>` : ''}<div class="cards">${l.map((q, i) => (i ? `<div class="bw">${before(s, q).join('')}</div>`.replace('<div class="bw"></div>', '') : '') + card(s, q, val(q), res) + side(s, q)).join('')}</div></section>`; }).join('')}</div>`;
   // a picture or table shared by questions that follow each other is drawn once
@@ -188,11 +189,9 @@ function board(s) {
 // ---- one question
 let Q = null;   // { s, q, v: typed, st: '' | 'y' | 'z' , sol }
 function question(s, q) {
-  const t = P.t[s.id], res = s.test && t && t.end, was = P.a[q.id];
-  Q = { s, q, v: '', st: '', sol: false, res };
-  if (s.test && t && q.id in t.v) Q.v = t.v[q.id];
-  if (res) { Q.st = q.open ? '' : t.ok[q.id] ? 'y' : 'z'; Q.sol = true; }
-  if (!s.test && was !== undefined && q.id in P.v) { Q.v = P.v[q.id]; Q.st = q.open ? '' : was ? 'y' : 'z'; Q.sol = Q.old = true; }
+  const was = P.a[q.id];
+  Q = { s, q, v: '', st: '', sol: false };
+  if (was !== undefined && q.id in P.v) { Q.v = P.v[q.id]; Q.st = q.open ? '' : was ? 'y' : 'z'; Q.sol = Q.old = true; }
   paint();
 }
 const show = (q, v) => q.opts ? q.opts[v] : q.sort ? v.split(',').map(i => q.sort[i]).join('، ') : q.tap === 'plane' ? draw(`(${v})`) : draw(v);
@@ -201,34 +200,31 @@ const CAP = { '.': ',', ':': '<span>کەرت</span>', '^': '<span>توان</span
 function pad(q) {
   const all = q.keys.split(''), many = all.length > 3, x = many ? [] : all;
   const key = k => k === undefined ? '<span></span>' : `<button class="f" data-k="${k}">${CAP[k] || NAMES[k] || k}</button>`, dig = k => `<button data-k="${k}">${no(k)}</button>`;
-  return `${many ? `<div class="pad more" dir="rtl" style="grid-template-columns:repeat(${all.length > 7 ? Math.ceil(all.length / 2) : all.length},1fr)">${all.map(key).join('')}</div>` : ''}<div class="pad" dir="ltr">${[7, 8, 9].map(dig).join('')}<button class="f" data-k="del" aria-label="سڕینەوەی یەک">⌫</button>${[4, 5, 6].map(dig).join('')}${many ? '<button class="f" data-k="clr" style="grid-row:span 2">سڕینەوە</button>' : key(x[0])}${[1, 2, 3].map(dig).join('')}${many ? '' : key(x[1])}${many ? '' : x[2] ? key(x[2]) : '<button class="f" data-k="clr">سڕینەوە</button>'}${dig(0)}<button class="go" data-do="check" style="grid-column:span ${many ? 3 : 2}">${Q.s.test ? 'پاشەکەوتکردن' : 'پشکنین'}</button></div>`;
+  return `${many ? `<div class="pad more" dir="rtl" style="grid-template-columns:repeat(${all.length > 7 ? Math.ceil(all.length / 2) : all.length},1fr)">${all.map(key).join('')}</div>` : ''}<div class="pad" dir="ltr">${[7, 8, 9].map(dig).join('')}<button class="f" data-k="del" aria-label="سڕینەوەی یەک">⌫</button>${[4, 5, 6].map(dig).join('')}${many ? '<button class="f" data-k="clr" style="grid-row:span 2">سڕینەوە</button>' : key(x[0])}${[1, 2, 3].map(dig).join('')}${many ? '' : key(x[1])}${many ? '' : x[2] ? key(x[2]) : '<button class="f" data-k="clr">سڕینەوە</button>'}${dig(0)}<button class="go" data-do="check" style="grid-column:span ${many ? 3 : 2}">پشکنین</button></div>`;
 }
 function paint() {
-  const { s, q, v, st, sol } = Q, right = st === 'y', shut = right || sol, next = s.qs[q.i + 1], test = s.test && !Q.res;
+  const { s, q, v, st, sol } = Q, right = st === 'y', shut = right || sol, next = s.qs[q.i + 1];
   const opts = q.opts && `<div class="opts${q.row ? ' row' : ''}">${q.opts.map((o, i) => `<button data-pick="${i}" ${shut ? 'disabled' : ''} class="${shut && q.ok(i) ? 'y' : String(i) === v && v !== '' ? (st === 'z' ? 'z' : 'sel') : ''}">${o}</button>`).join('')}</div>`;
   const link = (h, l) => `<a class="plain" style="display:grid;place-items:center;text-decoration:none" href="#${h}">${l}</a>`;
-  const nav = next ? `<a class="go" href="#q-${s.id}-${next.i}" id="next">دواتر</a>` : test ? '<button class="go" data-do="finish">تەواوکردن</button>' : `<a class="go" href="#s-${s.id}-ex">تەواو</a>`;
+  const nav = next ? `<a class="go" href="#q-${s.id}-${next.i}" id="next">دواتر</a>` : `<a class="go" href="#s-${s.id}-ex">تەواو</a>`;
   const field = q.open ? `<textarea id="own" rows="3" ${shut ? 'readonly' : ''} placeholder="وەڵامەکەت لێرە بنووسە" aria-label="وەڵامەکەت">${esc(v)}</textarea>`
     : opts ? opts : q.sort ? `<div class="srt ${st}">${q.sort.map((o, i) => { const p = v === '' ? -1 : v.split(',').indexOf(String(i)); return `<button data-sort="${i}" ${shut ? 'disabled' : ''} class="${p < 0 ? '' : 'sel'}">${p < 0 ? '' : `<b>${no(p + 1)}</b>`}${o}</button>`; }).join('')}</div>`
     : q.tap ? `<div id="tap" class="tapp ${st}">${q.tap === 'plane' ? F.plane({ ...(q.base ? q.base.pts : {}), ...(v ? { _v: v } : {}) }, { n: q.range, join: q.base && q.base.join }) : F.line(...q.range, v ? [+v] : [])}</div>${v && q.tap === 'plane' ? `<p class="eq" style="text-align:center">${draw(`(${v})`)}</p>` : v ? '' : '<p class="cnt" style="white-space:normal">پەنجە لەسەر شوێنەکە دابنێ.</p>'}`
     : `<div class="out ${st}" id="out" aria-live="polite">${v ? draw(v) : ''}${shut ? '' : '<i class="c"></i>'}</div>`;
-  const msg = !st || q.open ? '' : right ? P.a[q.id] === 2 && !Q.res ? 'ڕاستە، لە هەوڵی دووەمدا.' : 'ڕاستە!' : Q.near && !shut ? 'بەهاکەی ڕاستە، بەڵام سادەتری بکە.' : shut ? 'ڕاست نییە.' : 'ڕاست نییە، جارێکی تر هەوڵبدەوە.';
-  const self = q.open && sol && (!s.test || Q.res);
+  const msg = !st || q.open ? '' : right ? P.a[q.id] === 2 ? 'ڕاستە، لە هەوڵی دووەمدا.' : 'ڕاستە!' : Q.near && !shut ? 'بەهاکەی ڕاستە، بەڵام سادەتری بکە.' : shut ? 'ڕاست نییە.' : 'ڕاست نییە، جارێکی تر هەوڵبدەوە.';
+  const self = q.open && sol;
   app.innerHTML = `${top(`s-${s.id}-ex`, `پرسیاری ${no(q.n)}`, `${no(q.i + 1)}/${no(s.qs.length)}`)}<div class="in work">
   ${q.head ? `<p class="head">${q.head}</p>` : ''}${q.lead ? `<div class="ask txt ldq">${q.lead}</div>` : ''}${q.text ? `<div class="ask txt">${q.text}${q.view ?? q.fig}${q.nte}</div>` : `<div class="ask">${q.ask}</div>${q.fig}${q.nte}`}${q.tip && !shut ? `<p class="cnt" style="white-space:normal">${q.tip}</p>` : ''}
   ${field}
   ${msg ? `<p class="msg ${st}" role="status">${msg}</p>` : ''}
   ${shut ? solution(q) : ''}
-  ${shut || q.open || q.opts ? '' : q.tap || q.sort ? `<button class="go wide" data-do="check">${test ? 'پاشەکەوتکردن' : 'پشکنین'}</button>` : pad(q)}
+  ${shut || q.open || q.opts ? '' : q.tap || q.sort ? `<button class="go wide" data-do="check">پشکنین</button>` : pad(q)}
   ${self ? `<p class="head">وەڵامەکەت لەگەڵ ئەمە بەراورد بکە: ڕاستە؟</p><div class="btns"><button class="go" data-mark="1">بەڵێ، ڕاستە</button><button class="plain" data-mark="0">نەخێر</button></div>` : ''}
-  <div class="btns">${test ? `${link(`s-${s.id}-ex`, 'لیستی پرسیارەکان')}${q.open ? `<button class="go" data-do="check">${next ? 'دواتر' : 'تەواوکردن'}</button>` : nav}`
-    : shut ? `${Q.old ? '<button class="plain" data-do="redo">دووبارە هەوڵبدەوە</button>' : ''}${self && !Q.old ? '' : nav}`
+  <div class="btns">${shut ? `${Q.old ? '<button class="plain" data-do="redo">دووبارە هەوڵبدەوە</button>' : ''}${self && !Q.old ? '' : nav}`
     : q.open ? `<button class="go" data-do="sol">وەڵام ببینە</button>${link(next ? `q-${s.id}-${next.i}` : `s-${s.id}-ex`, 'بازدان')}` : link(next ? `q-${s.id}-${next.i}` : `s-${s.id}-ex`, 'بازدان')}</div></div>`;
 }
-const testOf = s => P.t[s.id] ||= { v: {}, ok: {}, end: false, right: 0 };
 function check() {
   const { s, q, v } = Q; if (Q.st === 'y' || Q.sol) return;
-  if (s.test) { if (v === '' && !q.open) return; testOf(s).v[q.id] = v; save(); const n = s.qs[q.i + 1]; if (n) location.hash = `q-${s.id}-${n.i}`; else finish(); return; }
   if (v === '') return;
   const y = q.ok(v), was = P.a[q.id]; Q.st = y ? 'y' : 'z'; Q.near = !y && !!q.near && q.near(v);
   if (Q.near) return paint();
@@ -236,12 +232,6 @@ function check() {
   else if (P.w[q.id]) { if (was !== 1) P.a[q.id] = 0; Q.sol = true; }    // second wrong try: now the answer
   else { P.w[q.id] = 1; save(); return paint(); }
   delete P.w[q.id]; if (P.a[q.id] !== 1 || y) P.v[q.id] = v; save(); paint();
-}
-function finish() {
-  const s = Q.s, t = P.t[s.id] ||= { v: {}, ok: {}, end: false, right: 0 };
-  t.ok = {}; for (const q of s.qs) if (!q.open && q.id in t.v && q.ok(t.v[q.id])) t.ok[q.id] = 1;
-  t.right = Object.keys(t.ok).length; t.end = true; save();
-  if (location.hash === `#s-${s.id}-ex`) route(); else location.hash = `s-${s.id}-ex`;
 }
 function press(k) {
   if (!Q || Q.q.opts || Q.q.tap || Q.q.sort || Q.q.open || Q.st === 'y' || Q.sol) return;
@@ -270,13 +260,12 @@ app.addEventListener('click', e => {
   if (k) return press(k);
   if (b.dataset.sort) { const i = b.dataset.sort, l = Q.v === '' ? [] : Q.v.split(','), at = l.indexOf(i); at < 0 ? l.push(i) : l.splice(at, 1); Q.v = l.join(); Q.st = ''; return paint(); }
   if (pick) { Q.v = pick; Q.st = ''; return check(); }
-  if (mark) { const { s, q } = Q; if (s.test) { const t = P.t[s.id]; if (+mark) t.ok[q.id] = 1; else delete t.ok[q.id]; t.right = Object.keys(t.ok).length; } else { P.a[q.id] = +mark; P.v[q.id] = Q.v; } save(); const n = Q.s.qs[Q.q.i + 1]; return location.hash = n ? `q-${Q.s.id}-${n.i}` : `s-${Q.s.id}-ex`; }
+  if (mark) { const { s, q } = Q; P.a[q.id] = +mark; P.v[q.id] = Q.v; save(); const n = Q.s.qs[Q.q.i + 1]; return location.hash = n ? `q-${Q.s.id}-${n.i}` : `s-${Q.s.id}-ex`; }
   if (d === 'check') check();
   if (d === 'sol') { Q.sol = true; paint(); }
   if (d === 'redo') { Q.v = ''; Q.st = ''; Q.sol = Q.old = false; paint(); }
   if (d === 'zoom') b.parentNode.classList.toggle('big');
-  if (d === 'finish') finish();
-  if (d === 'again') { const s = cur(); delete P.t[s.id]; save(); route(); }
+  if (d === 'again') { const s = cur(); for (const q of s.qs) for (const m of [P.a, P.v, P.w]) delete m[q.id]; save(); route(); }
   if (d === 'sv+') { sv = Math.min(6, sv + 1); TOOL.sv(); }
   if (d === 'sv0') { sv = 0; TOOL.sv(); }
   if (d === 'wipe') $('#wipe').innerHTML = '<p>هەموو پێشکەوتنەکەت دەسڕێتەوە؟</p><div class="btns"><button class="plain" data-do="wipe!">بەڵێ، بیسڕەوە</button><button class="go" data-do="keep">نەخێر</button></div>';
@@ -298,7 +287,7 @@ function route() {
   const [, k, id, ex] = at(), s = cur();
   if (id === 'words') { k === 'b' ? book(WB) : words(); }
   else if (!s) { const c = k === 'c' && CH.find(c => c.n === +id); c ? chapter(c) : home(); }
-  else { if (!s.test && P.last !== s.id) { P.last = s.id; save(); }
+  else { if (P.last !== s.id) { P.last = s.id; save(); }
     if (k === 'q') { const q = s.qs[+id.match(/-(\d+)$/)?.[1]]; q ? question(s, q) : board(s); } else if (k === 'b') book(s); else if (s.qs.length && (ex || !s.learn)) board(s); else learn(s); }
   scrollTo(0, 0);
 }

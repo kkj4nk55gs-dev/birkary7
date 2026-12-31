@@ -43,7 +43,7 @@ const M = (() => {
     };
     const pow = () => {
       let h = atom();
-      while (t[i] === '^') { i++; h = `<span class="pw">${h}<sup>${i < t.length && /[\d(\-]|[\u0621-\u06d3]/.test(t[i]) ? (t[i] === '-' ? (i++, '−' + atom()) : atom()) : '<i class="box"></i>'}</sup></span>`; }
+      while (t[i] === '^') { i++; h = `<span class="pw">${h}<sup${t[i] === '0' ? ' class="z0"' : ''}>${i < t.length && /[\d(\-]|[\u0621-\u06d3]/.test(t[i]) ? (t[i] === '-' ? (i++, '−' + atom()) : atom()) : '<i class="box"></i>'}</sup></span>`; }
       return h;
     };
     const piece = () => {
@@ -97,18 +97,31 @@ const M = (() => {
   const val = (x, env) => x.k === 'n' ? x.v : x.k === 'x' ? (env && x.n in env ? env[x.n] : NaN) : x.k === 'g' ? val(x.a, env) : x.k === 'v' ? Math.sqrt(val(x.a, env)) : x.k === 'abs' ? Math.abs(val(x.a, env)) : x.k === 'neg' ? -val(x.a, env) : op(x.k, val(x.a, env), val(x.b, env));
   const calc = (s, env) => clean(val(parse(s), env));
   const paren = s => s.startsWith('-') ? `(${s})` : s;
-  const show = x => x.k === 'n' ? str(x.v) : x.k === 'x' ? x.n : x.k === 'g' ? x.b + show(x.a) + (x.b === '(' ? ')' : ']') : x.k === 'v' ? 'v' + show(x.a) : x.k === 'abs' ? `|${show(x.a)}|` : x.k === 'neg' ? '-' + show(x.a)
+  const show = x => x.mk ? `⟦${show({ ...x, mk: 0 })}⟧` : x.k === 'n' ? str(x.v) : x.k === 'x' ? x.n : x.k === 'g' ? x.b + show(x.a) + (x.b === '(' ? ')' : ']') : x.k === 'v' ? 'v' + show(x.a) : x.k === 'abs' ? `|${show(x.a)}|` : x.k === 'neg' ? '-' + show(x.a)
     : (x.k === '^' ? paren(show(x.a)) : show(x.a)) + (x.hid && (x.b.k === 'g' || x.b.k === 'x') ? '' : x.fr ? ':' : x.k) + paren(show(x.b));
+  // why this operation comes first: the four rules of lesson 1-5
+  const OP = { '+': 'کۆکردنەوە', '-': 'لێدەرکردن', '*': 'لێکدان', '/': 'دابەشکردن', '^': 'هێزەکان', v: 'ڕەگەکە' }, LEVEL = { '^': 3, v: 3, '*': 2, '/': 2, '+': 1, '-': 1 };
+  const reason = (x, all) => {
+    const me = all.find(q => q.x === x); if (!me || !OP[x.k] || all.some(q => q.x.fr || !OP[q.x.k] && q.x.k !== 'abs')) return '';
+    const rest = all.filter(q => q !== me && OP[q.x.k]); if (!rest.length) return `تەنها ${x.k === '^' ? 'هێزەکە' : OP[x.k]} ماوە.`;
+    const near = rest.filter(q => q.depth === me.depth && q.ctx === me.ctx), names = l => ['*', '/', '+', '-'].filter(k => l.some(q => q.x.k === k)).map(k => OP[k]).join(' و '), r = [];
+    if (me.depth && rest.some(q => q.depth < me.depth)) r.push(me.ctx === 'v' ? 'سەرەتا کرداری ژێر ڕەگەکە ئەنجامدەدەین.' : me.ctx === 'abs' ? '' : `سەرەتا کرداری ناو کەوانەکان${rest.some(q => q.depth && q.depth < me.depth) ? 'ی ناوەوە' : ''} ئەنجامدەدەین.`);
+    const low = near.filter(q => LEVEL[q.x.k] < LEVEL[x.k]), eq = near.filter(q => LEVEL[q.x.k] === LEVEL[x.k] && LEVEL[x.k] < 3);
+    if (low.length) r.push(x.k === '^' ? `هێزەکان پێش ${names(low)} ئەژمێردەکەین.` : x.k === 'v' ? `ڕەگەکە پێش ${names(low)} ئەژمێردەکەین.` : `${OP[x.k]} پێش ${names(low)} ئەنجامدەدەین.`);
+    if (eq.length) r.push(`${LEVEL[x.k] === 2 ? 'لێکدان و دابەشکردن' : 'کۆکردنەوە و لێدەرکردن'} بەڕیز لە ڕاستەوە بۆ چەپ ئەنجامدەدەین.`);
+    return r.filter(Boolean).join(' ');
+  };
+  const reasons = s => { const w = []; try { steps(s, w); } catch (e) { return []; } return w; };
   // one step at a time, in the order the book teaches
-  function steps(s) {
+  function steps(s, why) {
     const root = { k: 'g', b: '(', a: parse(s) }, out = [];
     const RANK = { '^': 3, v: 3, abs: 4, neg: 2.5, '*': 2, '/': 2, '+': 1, '-': 1 };
     for (let guard = 0; root.a.k !== 'n' && guard < 40; guard++) {
-      let best = null, order = 0;
-      const walk = (x, p, key, depth) => {
+      let best = null, order = 0; const all = [];
+      const walk = (x, p, key, depth, ctx) => {
         if (x.k === 'n') return;
-        if (x.k === 'g') return x.a.k === 'n' ? (p[key] = x.a) : walk(x.a, x, 'a', depth + 1);
-        walk(x.a, x, 'a', depth); if (x.b) walk(x.b, x, 'b', depth);
+        if (x.k === 'g') return x.a.k === 'n' ? (p[key] = x.a) : walk(x.a, x, 'a', depth + 1, p.k === 'v' || p.k === 'abs' ? p.k : 'g');
+        const inn = x.k === 'abs' ? 'abs' : ctx; walk(x.a, x, 'a', depth, inn); if (x.b) walk(x.b, x, 'b', depth, ctx); if (x.k !== 'neg') all.push({ x, depth, ctx });
         if (x.a.k === 'n' && (!x.b || x.b.k === 'n')) {
           const c = { p, key, x, score: depth * 1e4 + RANK[x.k] * 1e3 - order++ };
           if (!best || c.score > best.score) best = c;
@@ -117,6 +130,7 @@ const M = (() => {
       const tidy = (x, p, key) => { if (!x || x.k === 'n') return; tidy(x.a, x, 'a'); tidy(x.b, x, 'b'); if (x.k === 'g' && x.a.k === 'n') p[key] = x.a; };
       tidy(root.a, root, 'a'); if (root.a.k === 'n') break;
       walk(root.a, root, 'a', 0);
+      if (why) { best.x.mk = 1; why.push([reason(best.x, all), show(root.a)]); best.x.mk = 0; }
       best.p[best.key] = { k: 'n', v: clean(val(best.x)) };
       tidy(root.a, root, 'a');
       out.push(show(root.a));
@@ -186,5 +200,5 @@ const M = (() => {
   const sci = n => { const e = Math.floor(Math.log10(n) + 1e-12); return `${str(n / 10 ** e)}*10^${e}`; };
   // may this key follow what is already typed?
   function can(v, k) { const val = /[\d)\u0621-\u06d3]$/.test(v); return k === '.' ? /\d$/.test(v) && !/(\.\d*|\^\d*)$/.test(v) : k === '^' ? val && !/\^\d*$/.test(v) : k === ':' ? val && !v.split(/[;+*\/-]/).at(-1).includes(':') : k === '-' && /:$/.test(v) ? false : k === ',' ? val && !v.includes(',') : k === '-' ? !/[-.^]$/.test(v) : k === '(' || /[\u0621-\u06d3]/.test(k) ? !/[.^]$/.test(v) : k === ')' ? val && v.split('(').length > v.split(')').length : val; }
-  return { can, rat, fs, low, ends, mix, subs, terms, poly, gather, simplify, letters, eqv, esc, ar, str, num, draw, calc, steps, gcd, lcm, primes, isPrime, powers, factors, sci, clean, same: (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1e-6, Math.abs(a), Math.abs(b)) };
+  return { can, rat, fs, low, ends, mix, subs, terms, poly, gather, simplify, letters, eqv, esc, ar, str, num, draw, calc, steps, reasons, gcd, lcm, primes, isPrime, powers, factors, sci, clean, same: (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1e-6, Math.abs(a), Math.abs(b)) };
 })();
